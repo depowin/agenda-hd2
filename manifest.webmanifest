@@ -1,0 +1,17 @@
+{
+  "name": "Agenda sacramental HD2",
+  "short_name": "Agenda HD2",
+  "description": "Agendas de la reunión sacramental del barrio Heidelberg 2",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1d2bd8",
+  "theme_color": "#1d2bd8",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
