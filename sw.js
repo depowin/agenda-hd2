@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que abra al instante y sin conexión.
 // Los datos no pasan por aquí: van a la hoja de Google y se guardan aparte.
-const CACHE = 'agenda-hd2-v1';
+const CACHE = 'agenda-hd2-v2';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
