@@ -167,7 +167,7 @@ body.pmode header.top{display:none}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 html{scroll-padding-top:90px}
 @media(min-width:900px){.datebar{position:sticky;top:0}}
-@media(max-width:600px){header.top h1{font-size:20px;white-space:nowrap}header.top .hdrow{margin-bottom:6px}.modo .tx{display:none}.modo{min-height:36px;min-width:40px;font-size:16px!important}nav.tabs a{padding:8px 11px;font-size:15px}header.top h1{font-size:20px}.modo{font-size:13px;padding:5px 8px}.step{padding:12px 10px}.step .b{margin-left:.6em;padding-left:.8em}.pul{font-size:calc(17px * var(--z,1))}header.top p{display:none}header.top{padding-top:calc(10px + env(safe-area-inset-top))}.datebar .bar{gap:6px}.datebar button{padding:8px 10px}}
+@media(max-width:600px){header.top h1{font-size:20px;line-height:1.15}header.top .hdrow{margin-bottom:6px}.modo:not(.sync) .tx{display:none}.modo{min-height:40px;min-width:40px;font-size:15px!important}.modo.sync{padding:5px 10px}header.top h1{font-size:20px}.modo{font-size:13px;padding:5px 8px}.step{padding:12px 10px}.step .b{margin-left:.6em;padding-left:.8em}.pul{font-size:calc(17px * var(--z,1))}header.top p{display:none}header.top{padding-top:calc(10px + env(safe-area-inset-top))}.datebar .bar{gap:6px}.datebar button{padding:8px 10px}}
 </style>
 </head>
 <body>
@@ -639,7 +639,7 @@ app.addEventListener('click',async e=>{if(view()!=='himnos')return;const b=e.tar
 
 /* ---------- router ---------- */
 const MODOS=[['auto','automático'],['light','claro'],['dark','oscuro']];let modo='auto';try{modo=localStorage.getItem('hd2-modo')||'auto'}catch(e){}
-function aplicarModo(){if(modo==='auto')delete document.documentElement.dataset.mode;else document.documentElement.dataset.mode=modo;document.querySelectorAll('[data-modo]').forEach(b=>b.innerHTML='<span class="ic">'+({auto:'◐',light:'☀️',dark:'🌙'})[modo]+'</span><span class="tx"> Tema: '+MODOS.find(m=>m[0]===modo)[1]+'</span>')}
+function aplicarModo(){if(modo==='auto')delete document.documentElement.dataset.mode;else document.documentElement.dataset.mode=modo;document.querySelectorAll('[data-modo]').forEach(b=>b.innerHTML='<span class="ic">'+({auto:'🌗',light:'☀️',dark:'🌙'})[modo]+'</span><span class="tx"> Tema: '+MODOS.find(m=>m[0]===modo)[1]+'</span>')}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-modo]'))return;const i=MODOS.findIndex(m=>m[0]===modo);modo=MODOS[(i+1)%3][0];try{localStorage.setItem('hd2-modo',modo)}catch(x){}aplicarModo();toast('Tema '+MODOS.find(m=>m[0]===modo)[1]+(modo==='auto'?': sigue al teléfono':''))});
 aplicarModo();
 const VIEWS={agenda:vAgenda,discursos:vDiscursos,pulpito:vPulpito,calendario:vCalendario,personas:vPersonas,himnos:vHimnos};
