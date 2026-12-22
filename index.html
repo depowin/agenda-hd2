@@ -438,6 +438,11 @@ function sugerirHimnos(){const a=cur(),f=S.fecha,lim=26*6048e5,usados={},cuenta=
 function invitacion(d,f){const a=S.agendas[f]||blank(f),n=(a.discursos||[]).filter(x=>x.persona).length||1,min=Math.round(32/n);
  return 'Hola, '+pn(d.persona).split(' ')[0]+'. El obispado te invita a dar un discurso en la reunión sacramental del '+larga(f).toLowerCase()+'.\n'+(d.tema?'Tema: '+d.tema+'\n':'Tema: libre\n')+'Tiempo aproximado: '+min+' minutos.\n¿Nos confirmas si puedes? ¡Muchas gracias!'}
 async function copiarInv(d,f){try{await navigator.clipboard.writeText(invitacion(d,f));toast('Invitación copiada. Pégala en WhatsApp.')}catch(e){toast('No se pudo copiar en este navegador')}}
+const R=(k,label,role)=>'<label>'+label+'<select data-ps="'+k+'" data-prol="'+role+'" aria-label="'+label+'"></select></label><div class="hint" data-ph="'+k+'"></div>';
+function opcRol(role,actual){const L=Object.entries(S.personas).filter(([id,p])=>(p.roles||[]).includes(role)&&!p.archivada).sort((x,y)=>(x[1].nombre||'').localeCompare(y[1].nombre||'','es'));
+ let h='<option value="">— Elegir —</option>'+L.map(([id,p])=>'<option value="'+esc(id)+'">'+esc(p.nombre)+'</option>').join('');
+ if(actual&&!L.some(([id])=>id===actual))h+='<option value="'+esc(actual)+'">'+esc(pn(actual))+'</option>';
+ return h+'<option value="__otra">Otra persona…</option>'}
 const P=(k,label,dl)=>'<label>'+label+'<input data-p="'+k+'" data-ac="'+dl+'" autocomplete="off" placeholder="Buscar o escribir nombre"></label><div class="hint" data-ph="'+k+'"></div>';
 const H=(k,label)=>'<div><label>'+label+'<input data-h="'+k+'" data-ac="himnos" autocomplete="off" placeholder="Número o título"></label><div class="hint" data-hh="'+k+'"></div></div>';
 const T=(k,label,ph='')=>'<label>'+label+'<textarea data-f="'+k+'" placeholder="'+esc(ph)+'"></textarea></label>';
@@ -452,8 +457,8 @@ function vAgenda(){if(S.amode!=='editar')return vVer();const a=cur(),t=a.tipo,ta
  (SIN_REUNION(t)?'':'<div class="segs" role="tablist">'+TABS.map(([k,l,n])=>'<button role="tab" data-tabb="'+k+'" aria-selected="'+(k===tab)+'">'+esc(l)+(n?' <span class="dot">'+n+'</span>':'')+'</button>').join('')+'</div>')+'</div>'+
  (SIN_REUNION(t)?'<div class="note" style="margin-bottom:14px">'+esc(t)+': no hay reunión sacramental en el barrio. Solo queda registrada la fecha.</div>':'')+
  '<div class="grid"'+(SIN_REUNION(t)?' style="display:none"':'')+'>'+
- sec('programa','','<h3>👋 Dirección</h3><div class="fields">'+P('preside','Preside','preside')+P('dirige','Dirige','dirige')+'</div><div style="margin-top:12px">'+T('reconocimiento','Reconocimiento de autoridades','Visitas de estaca, autoridades…')+'</div>')+
- sec('programa','','<h3>🙏 Oraciones y música</h3><div class="fields">'+P('oracionApertura','Primera oración','todos')+P('oracionCierre','Última oración','todos')+P('director','Director/a de música','musica')+P('pianista','Pianista','piano')+'</div>')+
+ sec('programa','','<h3>👋 Dirección</h3><div class="fields">'+R('preside','Preside','preside')+R('dirige','Dirige','dirige')+'</div><div style="margin-top:12px">'+T('reconocimiento','Reconocimiento de autoridades','Visitas de estaca, autoridades…')+'</div>')+
+ sec('programa','','<h3>🙏 Oraciones y música</h3><div class="fields">'+P('oracionApertura','Primera oración','todos')+P('oracionCierre','Última oración','todos')+R('director','Director/a de música','musica')+R('pianista','Pianista','piano')+'</div>')+
  sec('programa','wide','<div class="bar" style="margin-bottom:10px"><h3 class="grow" style="margin:0">🎵 Himnos</h3>'+(S.ro?'':'<button id="sugH">Sugerir los que faltan</button>')+'</div><div class="fields">'+H('himnoApertura','Apertura')+H('himnoSacramental','Sacramental')+H('himnoIntermedio','Intermedio (opcional)')+H('himnoFinal','Final')+'</div>')+
  sec('anuncios','wide','<h3>🗓️ Anuncios</h3><div class="emo" aria-label="Insertar emoji">'+['🗓️','➡️','⏰','📍','✅','⛪','🙏','🎉','🍽️','🎄','📖','👉'].map(e=>'<button type="button" data-emo="'+e+'" aria-label="Insertar '+e+'">'+e+'</button>').join('')+'</div>'+T('anuncios','Anuncios del domingo','Actividades, fechas, avisos…'))+
  sec('anuncios','wide','<h3>✋ Relevos y sostenimientos</h3><p class="hint" style="margin:-4px 0 6px">En el púlpito aparece el texto para pedir el voto de sostenimiento o de agradecimiento.</p><div id="rels"></div><div class="bar" style="margin:10px 0 14px"><button id="addRel">+ Añadir relevo o sostenimiento</button></div>'+T('asuntos','Otros asuntos','Bendiciones de niños, ordenaciones, nuevos miembros…'))+
@@ -480,6 +485,7 @@ function flushAll(){for(const f in S.pend){clearTimeout(saveT[f]);flush(f)}}
 function fill(force){const a=cur(),act=document.activeElement,pend=S.pend[S.fecha]||{};
  app.querySelectorAll('[data-f]').forEach(e=>{const k=e.dataset.f;if(!force&&(e===act||k in pend))return;if(e.type==='checkbox')e.checked=!!a[k];else e.value=a[k]??''});
  app.querySelectorAll('[data-p]').forEach(e=>{const k=e.dataset.p;if(!force&&(e===act||k in pend))return;e.value=pn(a[k])});
+ app.querySelectorAll('[data-ps]').forEach(e=>{const k=e.dataset.ps;if(!force&&(e===act||k in pend))return;e.innerHTML=opcRol(e.dataset.prol,a[k]);e.value=a[k]||''});
  app.querySelectorAll('[data-h]').forEach(e=>{const k=e.dataset.h;if(!force&&(e===act||k in pend))return;e.value=hl(a[k])});
  hints()}
 function ultimoHimno(n,antes){let u='';if(!n)return u;for(const x of Object.values(S.agendas))if(x.fecha<antes&&HK.some(k=>x[k]===n)&&x.fecha>u)u=x.fecha;return u}
@@ -495,6 +501,7 @@ app.addEventListener('input',e=>{const t=e.target;if(S.ro)return;
  if(t.dataset.rk==='llamamiento'){const R=structuredClone(cur().relevos||[]);R[+t.dataset.ri].llamamiento=t.value;edit(S.fecha,{relevos:R})}});
 app.addEventListener('change',e=>{const t=e.target;if(S.ro)return;
  if(t.dataset.f&&(t.type==='checkbox'||t.tagName==='SELECT')){edit(S.fecha,{[t.dataset.f]:t.type==='checkbox'?t.checked:t.value});if(t.dataset.f==='tipo')vAgenda()}
+ if(t.dataset.ps){const k=t.dataset.ps;if(t.value==='__otra'){const lab=t.closest('label');t.outerHTML='<input data-p="'+k+'" data-ac="todos" autocomplete="off" placeholder="Buscar o escribir nombre">';const i=lab.querySelector('input');i.focus();i.dispatchEvent(new Event('input',{bubbles:true}))}else{edit(S.fecha,{[k]:t.value});hints()}}
  if(t.dataset.p){const id=personaId(t.value);t.value=pn(id);edit(S.fecha,{[t.dataset.p]:id});hints()}
  if(t.dataset.h){const n=himnoNum(t.value);t.value=hl(n);edit(S.fecha,{[t.dataset.h]:n})}
  if('dp' in t.dataset){const D=structuredClone(cur().discursos||[]);D[+t.dataset.di].persona=personaId(t.value);edit(S.fecha,{discursos:D});t.blur();lists()}
