@@ -43,6 +43,7 @@ header.top .in{max-width:1100px;margin:auto}
 .modo{background:transparent;color:#fff;border-color:#fff8;font-size:14px;padding:6px 12px;min-height:40px;white-space:nowrap}
 #login{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}#login[hidden]{display:none}.lbox{text-align:center;max-width:340px;display:grid;gap:10px;justify-items:center}.lbox img{border-radius:18px}.lbox h2{margin:6px 0 0}.lbox p{margin:0;color:var(--mute)}.lbox .lmsg{margin:10px 0;color:var(--ink)}#gbtn{min-height:44px}
 @keyframes hd2gira{to{transform:rotate(360deg)}}@keyframes hd2ok{0%{transform:scale(1)}40%{transform:scale(1.15);background:#fff;color:#1a7f37}100%{transform:scale(1)}}.modo.sync .ic{display:inline-block}.modo.sync .spin{display:block;transform-origin:50% 50%;animation:hd2gira .8s linear infinite}.modo.sync.girando .ic{display:inline-flex;align-items:center;justify-content:center;width:1.2em;height:1.2em;vertical-align:middle}.modo.sync.girando{opacity:.85}.modo.sync.hecho{animation:hd2ok .6s ease}@media(prefers-reduced-motion:reduce){.modo.sync .spin,.modo.sync.hecho{animation:none}}
+.faltan{margin:8px 2px 0;font-size:14px;color:var(--warn)}
 .hbtns{display:flex;gap:8px;justify-content:flex-end;flex:none}.modo.sync.pend{background:#fff;color:#1a73e8;border-color:#fff}
 .pul .zoom .modo{color:var(--ink);border-color:var(--line)}
 header.top h1{font-size:clamp(24px,4vw,34px)}
@@ -336,7 +337,7 @@ addEventListener('resize',()=>{if(acIn)acShow(acIn)});addEventListener('hashchan
 const chains={};let saveT={};
 function setStatus(m,err){const e=$('#st');if(e){e.textContent=m;e.classList.toggle('err',!!err)}}
 const undoStack=[];let lastU={};
-function edit(f,patch,noUndo){const a=S.agendas[f]||(S.agendas[f]=blank(f));
+function edit(f,patch,noUndo){const a=S.agendas[f]||(S.agendas[f]=blank(f));setTimeout(pintarFaltan,0);
  if(!noUndo){const ks=Object.keys(patch),now=Date.now();if(!(ks.length===1&&lastU.f===f&&lastU.k===ks[0]&&now-lastU.t<4000)){undoStack.push({f,prev:Object.fromEntries(ks.map(k=>[k,structuredClone(a[k]??null)]))});if(undoStack.length>50)undoStack.shift()}lastU={f,k:ks.length===1?ks[0]:null,t:now};const u=$('#undo');if(u)u.disabled=false}Object.assign(a,patch);Object.assign(S.pend[f]||(S.pend[f]={}),patch);setStatus('Guardando…');clearTimeout(saveT[f]);saveT[f]=setTimeout(()=>flush(f),700)}
 function flush(f){const p=S.pend[f];if(!p||!db)return;delete S.pend[f];
  chains[f]=(chains[f]||Promise.resolve()).then(async()=>{const ref=db.doc('agendas/'+f);
@@ -447,6 +448,10 @@ const P=(k,label,dl)=>'<label>'+label+'<input data-p="'+k+'" data-ac="'+dl+'" au
 const H=(k,label)=>'<div><label>'+label+'<input data-h="'+k+'" data-ac="himnos" autocomplete="off" placeholder="Número o título"></label><div class="hint" data-hh="'+k+'"></div></div>';
 const T=(k,label,ph='')=>'<label>'+label+'<textarea data-f="'+k+'" placeholder="'+esc(ph)+'"></textarea></label>';
 const I=(k,label,type='text')=>'<label>'+label+'<input data-f="'+k+'" type="'+type+'"'+(type==='number'?' min="0" inputmode="numeric"':'')+'></label>';
+function pintarFaltan(){const box=$('#faltan');if(!box)return;const fl=faltan(cur()),tab=S.tab||'programa';
+ const por={programa:fl.filter(x=>x!=='discursantes'),discursos:fl.filter(x=>x==='discursantes')};
+ app.querySelectorAll('[data-tabb]').forEach(b=>{const L=por[b.dataset.tabb]||[],d=b.querySelector('.dot');if(!d)return;d.hidden=!L.length;d.textContent=L.length;b.title=L.length?'Falta: '+L.join(', '):''});
+ const L=por[tab]||[];box.hidden=!L.length;box.textContent=L.length?'⚠️ Falta en esta pestaña: '+L.join(', '):''}
 function vAgenda(){if(S.amode!=='editar')return vVer();const a=cur(),t=a.tipo,tab=S.tab||'programa',fl=faltan(a);
  const nP=fl.filter(x=>!/discursantes/.test(x)).length,nD=fl.includes('discursantes')?1:0;
  const TABS=[['programa','Programa',nP],['anuncios','Anuncios y relevos',0],['discursos',CON_DISCURSOS(t)?'Discursos':t==='Ayuno y testimonio'?'Testimonios':'Primaria',nD],['cierre','Santa Cena y final',0]];
@@ -454,7 +459,7 @@ function vAgenda(){if(S.amode!=='editar')return vVer();const a=cur(),t=a.tipo,ta
  app.innerHTML=(S.ro?'<div class="banner">Estás en modo lectura. Para editar, pide al propietario acceso de colaborador.</div>':'')+
  '<div class="datebar"><div class="bar"><button class="ghost" id="prev" aria-label="Domingo anterior">‹</button><h2 class="grow" id="ttl">'+esc(larga(S.fecha))+'</h2><button class="ghost" id="next" aria-label="Domingo siguiente">›</button></div>'+
  '<div class="dctl"><input type="date" id="fdate" class="c-date" value="'+S.fecha+'" aria-label="Elegir fecha"><select data-f="tipo" class="c-tipo" aria-label="Tipo de reunión">'+TIPOS.map(x=>'<option>'+x+'</option>').join('')+'</select><span class="status c-st" id="st">'+(S.exists[S.fecha]?'Guardado':'Se guarda al escribir')+'</span><button id="undo" class="ghost c-undo"'+(undoStack.length?'':' disabled')+'>Deshacer</button><button id="ver" class="c-copy">✓ Ver agenda</button><button class="pri c-pul" id="pul">Abrir en púlpito</button></div>'+
- (SIN_REUNION(t)?'':'<div class="segs" role="tablist">'+TABS.map(([k,l,n])=>'<button role="tab" data-tabb="'+k+'" aria-selected="'+(k===tab)+'">'+esc(l)+(n?' <span class="dot">'+n+'</span>':'')+'</button>').join('')+'</div>')+'</div>'+
+ (SIN_REUNION(t)?'':'<div class="segs" role="tablist">'+TABS.map(([k,l])=>'<button role="tab" data-tabb="'+k+'" aria-selected="'+(k===tab)+'">'+esc(l)+'<span class="dot" hidden></span></button>').join('')+'</div><p class="faltan" id="faltan" hidden></p>')+'</div>'+
  (SIN_REUNION(t)?'<div class="note" style="margin-bottom:14px">'+esc(t)+': no hay reunión sacramental en el barrio. Solo queda registrada la fecha.</div>':'')+
  '<div class="grid"'+(SIN_REUNION(t)?' style="display:none"':'')+'>'+
  sec('programa','','<h3>👋 Dirección</h3><div class="fields">'+R('preside','Preside','preside')+R('dirige','Dirige','dirige')+'</div><div style="margin-top:12px">'+T('reconocimiento','Reconocimiento de autoridades','Visitas de estaca, autoridades…')+'</div>')+
@@ -468,7 +473,7 @@ function vAgenda(){if(S.amode!=='editar')return vVer();const a=cur(),t=a.tipo,ta
  sec('cierre','','<h3>📊 Después de la reunión</h3><div class="fields">'+I('asistenciaPresencial','Asistencia presencial','number')+I('asistenciaOnline','Asistencia en línea','number')+'</div><label style="display:flex;gap:10px;align-items:center;margin-top:12px;color:var(--ink)"><input type="checkbox" data-f="finalizada" style="width:22px;min-height:22px"> Reunión realizada</label>')+
  sec('cierre','wide',T('notas','Notas internas del obispado')+(S.exists[S.fecha]?'<div class="bar" style="margin-top:10px"><span class="grow"></span><button class="del" id="delA">Borrar esta agenda</button></div>':''))+
  '</div>';
- app.querySelectorAll('[data-tabb]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tabb;try{localStorage.setItem('hd2-tab',S.tab)}catch(e){}app.querySelectorAll('[data-tabb]').forEach(x=>x.setAttribute('aria-selected',x===b));app.querySelectorAll('section[data-tab]').forEach(x=>x.hidden=x.dataset.tab!==S.tab)});
+ app.querySelectorAll('[data-tabb]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tabb;try{localStorage.setItem('hd2-tab',S.tab)}catch(e){}app.querySelectorAll('[data-tabb]').forEach(x=>x.setAttribute('aria-selected',x===b));app.querySelectorAll('section[data-tab]').forEach(x=>x.hidden=x.dataset.tab!==S.tab);pintarFaltan()});pintarFaltan();
  $('#undo').onclick=deshacer;const sg=$('#sugH');if(sg)sg.onclick=sugerirHimnos;
  lists();fill(true);
  const mv=n=>{const d=parse(S.fecha);d.setDate(d.getDate()+n);go(iso(d))};
@@ -487,7 +492,7 @@ function fill(force){const a=cur(),act=document.activeElement,pend=S.pend[S.fech
  app.querySelectorAll('[data-p]').forEach(e=>{const k=e.dataset.p;if(!force&&(e===act||k in pend))return;e.value=pn(a[k])});
  app.querySelectorAll('[data-ps]').forEach(e=>{const k=e.dataset.ps;if(!force&&(e===act||k in pend))return;e.innerHTML=opcRol(e.dataset.prol,a[k]);e.value=a[k]||''});
  app.querySelectorAll('[data-h]').forEach(e=>{const k=e.dataset.h;if(!force&&(e===act||k in pend))return;e.value=hl(a[k])});
- hints()}
+ hints();pintarFaltan()}
 function ultimoHimno(n,antes){let u='';if(!n)return u;for(const x of Object.values(S.agendas))if(x.fecha<antes&&HK.some(k=>x[k]===n)&&x.fecha>u)u=x.fecha;return u}
 function hints(){const a=cur(),st=stats();app.querySelectorAll('[data-hh]').forEach(h=>{const u=ultimoHimno(a[h.dataset.hh],S.fecha);h.textContent=a[h.dataset.hh]?(u?'Cantado el '+corta(u)+' ('+hace(u)+')':'No consta que se haya cantado antes'):'';h.style.color=u&&(parse(S.fecha)-parse(u))<26*6048e5?'var(--warn)':''});app.querySelectorAll('[data-ph]').forEach(h=>{const id=a[h.dataset.ph],s=st[id]||{};h.textContent=h.dataset.ph.startsWith('oracion')&&s.or?'Última oración: '+corta(s.or)+' ('+hace(s.or)+')':''})}
 function lists(){const a=cur(),act=document.activeElement;
