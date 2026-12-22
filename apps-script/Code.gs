@@ -7,7 +7,7 @@
  */
 
 // ID de cliente de Google (Google Cloud → Clientes). Necesario para la app instalable.
-var CLIENT_ID = 'PEGA_AQUI_TU_ID_DE_CLIENTE.apps.googleusercontent.com';
+var CLIENT_ID = '245234515168-cok9e46l8gjvi7p8rhju5mo4qfluln9m.apps.googleusercontent.com';
 
 var TABS = ['agendas', 'personas', 'config'];
 var PREFIJO = 'app_'; // pestañas app_agendas, app_personas, app_config
