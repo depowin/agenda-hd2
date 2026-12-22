@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--soft:light-dark(#f3f4fa,#161828);--line:light-dark(#dcdfea,#2a2d44);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d6070,#a3a6b8);--acc:light-dark(#1d2bd8,#8f99ff);--accbg:light-dark(#e8eaff,#1c2152);--warn:light-dark(#a33b00,#ffb27a);--ok:light-dark(#1c6b3a,#7fd9a0)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e131a);--soft:light-dark(#f2f6fb,#17202b);--line:light-dark(#d8e0ea,#2a3646);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d6070,#a3a6b8);--acc:light-dark(#1a73e8,#8ab4f8);--accbg:light-dark(#e3effd,#17304f);--warn:light-dark(#a33b00,#ffb27a);--ok:light-dark(#1c6b3a,#7fd9a0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 :root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -27,13 +27,13 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}
 label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .hint{font-size:13px;color:var(--mute);margin-top:3px;min-height:1em}
 .hint.ult:empty{display:none}.hint.ult{font-size:14px;color:var(--acc);font-weight:500}
-header.top{background:light-dark(#1d2bd8,#1a2070);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 0}
+header.top{background:light-dark(#1a73e8,#1557b0);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 0}
 header.top .in{max-width:1100px;margin:auto}
 .hdrow{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .modo{background:transparent;color:#fff;border-color:#fff8;font-size:14px;padding:6px 12px;min-height:40px;white-space:nowrap}
 #login{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}#login[hidden]{display:none}.lbox{text-align:center;max-width:340px;display:grid;gap:10px;justify-items:center}.lbox img{border-radius:18px}.lbox h2{margin:6px 0 0}.lbox p{margin:0;color:var(--mute)}.lbox .lmsg{margin:10px 0;color:var(--ink)}#gbtn{min-height:44px}
 @keyframes hd2gira{to{transform:rotate(360deg)}}@keyframes hd2ok{0%{transform:scale(1)}40%{transform:scale(1.15);background:#fff;color:#1a7f37}100%{transform:scale(1)}}.modo.sync .ic{display:inline-block}.modo.sync .spin{display:block;transform-origin:50% 50%;animation:hd2gira .8s linear infinite}.modo.sync.girando .ic{display:inline-flex;align-items:center;justify-content:center;width:1.2em;height:1.2em;vertical-align:middle}.modo.sync.girando{opacity:.85}.modo.sync.hecho{animation:hd2ok .6s ease}@media(prefers-reduced-motion:reduce){.modo.sync .spin,.modo.sync.hecho{animation:none}}
-.hbtns{display:flex;gap:8px;justify-content:flex-end;flex:none}.modo.sync.pend{background:#fff;color:#1d2bd8;border-color:#fff}
+.hbtns{display:flex;gap:8px;justify-content:flex-end;flex:none}.modo.sync.pend{background:#fff;color:#1a73e8;border-color:#fff}
 .pul .zoom .modo{color:var(--ink);border-color:var(--line)}
 header.top h1{font-size:clamp(24px,4vw,34px)}
 header.top p{margin:2px 0 10px;opacity:.85;font-size:14px}
