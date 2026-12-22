@@ -32,6 +32,7 @@ header.top .in{max-width:1100px;margin:auto}
 .hdrow{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .modo{background:transparent;color:#fff;border-color:#fff8;font-size:14px;padding:6px 12px;min-height:40px;white-space:nowrap}
 #login{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}#login[hidden]{display:none}.lbox{text-align:center;max-width:340px;display:grid;gap:10px;justify-items:center}.lbox img{border-radius:18px}.lbox h2{margin:6px 0 0}.lbox p{margin:0;color:var(--mute)}.lbox .lmsg{margin:10px 0;color:var(--ink)}#gbtn{min-height:44px}
+@keyframes hd2gira{to{transform:rotate(360deg)}}@keyframes hd2ok{0%{transform:scale(1)}40%{transform:scale(1.15);background:#fff;color:#1a7f37}100%{transform:scale(1)}}.modo.sync .ic{display:inline-block}.modo.sync.girando .ic{animation:hd2gira .9s linear infinite}.modo.sync.girando{opacity:.85}.modo.sync.hecho{animation:hd2ok .6s ease}@media(prefers-reduced-motion:reduce){.modo.sync.girando .ic,.modo.sync.hecho{animation:none}}
 .hbtns{display:flex;gap:8px;justify-content:flex-end;flex:none}.modo.sync.pend{background:#fff;color:#1d2bd8;border-color:#fff}
 .pul .zoom .modo{color:var(--ink);border-color:var(--line)}
 header.top h1{font-size:clamp(24px,4vw,34px)}
@@ -238,12 +239,12 @@ function gasDB(){
  const pintar=()=>{const b=document.getElementById('sync');if(!b)return;b.hidden=false;
   const n=cola.length;b.classList.toggle('pend',n>0||!!error);
   b.innerHTML=enviando?ic('⟳','Sincronizando…'):error==='sesion'?ic('🔑'+(n?' '+n:''),'Entrar'):error==='permiso'?ic('⛔','Sin acceso'):error?ic('⚠️'+(n?' '+n:''),'Sin conexión · Reintentar'):n?ic('⟳ '+n,'Sincronizar'):ic('✓','Sincronizado');
-  b.setAttribute('aria-label',b.textContent.trim());
+  b.classList.toggle('girando',enviando);b.setAttribute('aria-label',b.textContent.trim());
   b.title=(ultima?'Última sincronización: '+ultima.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'')+(API&&Auth.email()?' · '+Auth.email():'')};
  const sync=()=>new Promise(res=>{if(enviando){res();return}enviando=true;pintar();
   const lote=cola.slice();
   llamar(lote.length?'sincronizar':'cargar',lote).then(r=>{cola=cola.slice(lote.length);const st=r.docs||{};cola.forEach(o=>aplicar(st,o));store=st;
-    wr(LS,store);wr(LQ,cola);enviando=false;error='';ok=true;ultima=new Date();pintar();emit();if(r.msg)toast(r.msg);if(cola.length)programar(1500);res()})
+    wr(LS,store);wr(LQ,cola);enviando=false;error='';ok=true;ultima=new Date();pintar();{const b=document.getElementById('sync');if(b){b.classList.remove('hecho');void b.offsetWidth;b.classList.add('hecho')}}emit();if(r.msg)toast(r.msg);if(cola.length)programar(1500);res()})
    .catch(e=>{console.warn(e);enviando=false;error=e?.code||'red';pintar();
     if(error==='permiso')toast(e.email?'La cuenta '+e.email+' no tiene acceso. Pide que te compartan la hoja.':'No tienes permiso para usar la hoja. Pide que te la compartan.');
     else if(error==='sesion'){if(!Object.keys(store).length)Auth.abrir()}
