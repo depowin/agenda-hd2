@@ -193,3 +193,9 @@ function sincronizar_(ops, quien) {
   }
   return cargar_();
 }
+
+/** Si Google no vuelve a pedir permisos (p. ej. "no tienes permiso para llamar a UrlFetchApp"), ejecuta esta función desde el editor. */
+function autorizar() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true });
+}

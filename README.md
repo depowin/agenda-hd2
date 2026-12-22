@@ -28,6 +28,8 @@ App para planificar la reunión sacramental. Se instala en el móvil como una ap
    - **Quién tiene acceso: Cualquier usuario**
    - Copia la URL (termina en `/exec`).
 
+   Ejecuta una vez la función `autorizar` (▶ Ejecutar) y acepta los permisos.
+
    Es seguro: el script solo responde a quien entra con una cuenta de Google que tenga la hoja compartida como editor.
 
 ### 3. Conectar la app
