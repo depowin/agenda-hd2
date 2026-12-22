@@ -32,7 +32,7 @@ header.top .in{max-width:1100px;margin:auto}
 .hdrow{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .modo{background:transparent;color:#fff;border-color:#fff8;font-size:14px;padding:6px 12px;min-height:40px;white-space:nowrap}
 #login{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}#login[hidden]{display:none}.lbox{text-align:center;max-width:340px;display:grid;gap:10px;justify-items:center}.lbox img{border-radius:18px}.lbox h2{margin:6px 0 0}.lbox p{margin:0;color:var(--mute)}.lbox .lmsg{margin:10px 0;color:var(--ink)}#gbtn{min-height:44px}
-@keyframes hd2gira{to{transform:rotate(360deg)}}@keyframes hd2ok{0%{transform:scale(1)}40%{transform:scale(1.15);background:#fff;color:#1a7f37}100%{transform:scale(1)}}.modo.sync .ic{display:inline-block}.modo.sync.girando .ic{animation:hd2gira .9s linear infinite}.modo.sync.girando{opacity:.85}.modo.sync.hecho{animation:hd2ok .6s ease}@media(prefers-reduced-motion:reduce){.modo.sync.girando .ic,.modo.sync.hecho{animation:none}}
+@keyframes hd2gira{to{transform:rotate(360deg)}}@keyframes hd2ok{0%{transform:scale(1)}40%{transform:scale(1.15);background:#fff;color:#1a7f37}100%{transform:scale(1)}}.modo.sync .ic{display:inline-block}.modo.sync .spin{display:block;transform-origin:50% 50%;animation:hd2gira .8s linear infinite}.modo.sync.girando .ic{display:inline-flex;align-items:center;justify-content:center;width:1.2em;height:1.2em;vertical-align:middle}.modo.sync.girando{opacity:.85}.modo.sync.hecho{animation:hd2ok .6s ease}@media(prefers-reduced-motion:reduce){.modo.sync .spin,.modo.sync.hecho{animation:none}}
 .hbtns{display:flex;gap:8px;justify-content:flex-end;flex:none}.modo.sync.pend{background:#fff;color:#1d2bd8;border-color:#fff}
 .pul .zoom .modo{color:var(--ink);border-color:var(--line)}
 header.top h1{font-size:clamp(24px,4vw,34px)}
@@ -238,7 +238,7 @@ function gasDB(){
  const ic=(i,t)=>'<span class="ic">'+i+'</span><span class="tx"> '+t+'</span>';
  const pintar=()=>{const b=document.getElementById('sync');if(!b)return;b.hidden=false;
   const n=cola.length;b.classList.toggle('pend',n>0||!!error);
-  b.innerHTML=enviando?ic('⟳','Sincronizando…'):error==='sesion'?ic('🔑'+(n?' '+n:''),'Entrar'):error==='permiso'?ic('⛔','Sin acceso'):error?ic('⚠️'+(n?' '+n:''),'Sin conexión · Reintentar'):n?ic('⟳ '+n,'Sincronizar'):ic('✓','Sincronizado');
+  b.innerHTML=enviando?ic('<svg class="spin" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>','Sincronizando…'):error==='sesion'?ic('🔑'+(n?' '+n:''),'Entrar'):error==='permiso'?ic('⛔','Sin acceso'):error?ic('⚠️'+(n?' '+n:''),'Sin conexión · Reintentar'):n?ic('⟳ '+n,'Sincronizar'):ic('✓','Sincronizado');
   b.classList.toggle('girando',enviando);b.setAttribute('aria-label',b.textContent.trim());
   b.title=(ultima?'Última sincronización: '+ultima.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'')+(API&&Auth.email()?' · '+Auth.email():'')};
  const sync=()=>new Promise(res=>{if(enviando){res();return}enviando=true;pintar();
