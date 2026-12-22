@@ -1,0 +1,195 @@
+/**
+ * Agenda sacramental · Barrio Heidelberg 2
+ * Aplicación web de Google Apps Script. Los datos se guardan en esta misma hoja,
+ * en las pestañas "app_agendas", "app_personas" y "app_config" (una fila por documento).
+ * Las pestañas de AppSheet no se tocan.
+ * No edites esas pestañas a mano: usa la aplicación.
+ */
+
+// ID de cliente de Google (Google Cloud → Clientes). Necesario para la app instalable.
+var CLIENT_ID = 'PEGA_AQUI_TU_ID_DE_CLIENTE.apps.googleusercontent.com';
+
+var TABS = ['agendas', 'personas', 'config'];
+var PREFIJO = 'app_'; // pestañas app_agendas, app_personas, app_config
+var HEAD = ['id', 'datos', 'actualizado', 'usuario'];
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Agenda sacramental HD2')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
+/** Crea las pestañas si faltan. Ejecútalo una vez desde el editor para dar permisos. */
+function preparar() {
+  var ss = SpreadsheetApp.getActive();
+  TABS.forEach(function (t) {
+    var sh = ss.getSheetByName(PREFIJO + t);
+    if (!sh) sh = ss.insertSheet(PREFIJO + t);
+    if (sh.getLastRow() === 0) {
+      sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold');
+      sh.setFrozenRows(1);
+    }
+    sh.getRange('A:B').setNumberFormat('@'); // ids como texto (si no, 2026-12-27 se vuelve fecha)
+  });
+  return 'Listo';
+}
+
+function hoja_(t) {
+  var sh = SpreadsheetApp.getActive().getSheetByName(PREFIJO + t);
+  if (!sh) { preparar(); sh = SpreadsheetApp.getActive().getSheetByName(PREFIJO + t); }
+  return sh;
+}
+
+function id_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  return String(v);
+}
+
+function leerTodo_() {
+  var docs = {};
+  TABS.forEach(function (t) {
+    var sh = hoja_(t), n = sh.getLastRow();
+    if (n < 2) return;
+    sh.getRange(2, 1, n - 1, 2).getValues().forEach(function (r) {
+      if (!r[0]) return;
+      try { docs[t + '/' + id_(r[0])] = JSON.parse(r[1]); } catch (e) {}
+    });
+  });
+  return docs;
+}
+
+function usuario_() {
+  try { return Session.getActiveUser().getEmail() || ''; } catch (e) { return ''; }
+}
+
+/* ---------- Acceso: solo quien tenga la hoja compartida como editor ---------- */
+function editores_() {
+  var c = CacheService.getScriptCache(), v = c.get('editores');
+  if (v) return JSON.parse(v);
+  var ss = SpreadsheetApp.getActive();
+  var l = ss.getEditors().map(function (u) { return u.getEmail().toLowerCase(); });
+  try { l.push(ss.getOwner().getEmail().toLowerCase()); } catch (e) {}
+  c.put('editores', JSON.stringify(l), 600);
+  return l;
+}
+function permitido_(email) {
+  return !!email && editores_().indexOf(String(email).toLowerCase()) >= 0;
+}
+function exigirHtml_() {
+  if (!permitido_(usuario_())) throw new Error('Sin permiso: pide que te compartan la hoja.');
+}
+
+/** Llamadas desde la página de Apps Script (google.script.run). */
+function cargar() { exigirHtml_(); return cargar_(); }
+function sincronizar(ops) { exigirHtml_(); return sincronizar_(ops, usuario_()); }
+
+/* ---------- API para la app instalable (fetch desde otra web) ---------- */
+function doPost(e) {
+  var r;
+  try {
+    var b = JSON.parse(e.postData.contents);
+    var email = verificarToken_(b.token);
+    if (!email) r = { error: 'sesion' };
+    else if (!permitido_(email)) r = { error: 'permiso', email: email };
+    else if (b.accion === 'sincronizar') r = sincronizar_(b.ops || [], email);
+    else r = cargar_();
+    if (email) r.usuario = email;
+  } catch (err) {
+    r = { error: 'servidor', detalle: String(err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function verificarToken_(token) {
+  if (!token) return null;
+  var c = CacheService.getScriptCache(), k = 'tk' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+  var v = c.get(k);
+  if (v) return v;
+  var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  var t = JSON.parse(res.getContentText());
+  if (t.aud !== CLIENT_ID || String(t.email_verified) !== 'true' || Number(t.exp) * 1000 < Date.now()) return null;
+  var seg = Math.min(3600, Math.floor(Number(t.exp) - Date.now() / 1000));
+  if (seg > 30) c.put(k, t.email, seg);
+  return t.email;
+}
+
+/** Devuelve todos los datos. La primera vez, si la app está vacía, trae los de AppSheet. */
+function cargar_() {
+  var docs = leerTodo_(), msg = '';
+  var vacia = !Object.keys(docs).some(function (k) { return k.indexOf('agendas/') === 0; });
+  if (vacia && SpreadsheetApp.getActive().getSheetByName('Agendas')) {
+    msg = importar_();
+    docs = leerTodo_();
+  }
+  return { docs: docs, hora: new Date().toISOString(), msg: msg };
+}
+
+/** Menú en la hoja para volver a importar a mano. */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Agenda app')
+    .addItem('Traer novedades de AppSheet', 'menuImportar_')
+    .addToUi();
+}
+function menuImportar_() {
+  SpreadsheetApp.getActive().toast(importarDeAppSheet(), 'Agenda app', 8);
+}
+
+/**
+ * Aplica los cambios pendientes de un dispositivo y devuelve todos los datos.
+ * ops: [{op:'set'|'update'|'delete', path:'agendas/2026-12-27', data:{...}}]
+ * "update" solo cambia los campos enviados, así dos personas pueden editar
+ * partes distintas de la misma agenda sin pisarse.
+ */
+function sincronizar_(ops, quien) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var porTab = {};
+    (ops || []).forEach(function (o) {
+      var p = String(o.path || '').split('/');
+      if (p.length !== 2 || TABS.indexOf(p[0]) < 0 || !p[1]) return;
+      (porTab[p[0]] = porTab[p[0]] || []).push({ op: o.op, id: p[1], data: o.data });
+    });
+    var ahora = new Date();
+    Object.keys(porTab).forEach(function (t) {
+      var sh = hoja_(t), n = sh.getLastRow();
+      var filas = n > 1 ? sh.getRange(2, 1, n - 1, 2).getValues() : [];
+      var idx = {};
+      filas.forEach(function (r, i) { if (r[0]) idx[id_(r[0])] = i; });
+      var borrar = [];
+      porTab[t].forEach(function (o) {
+        var i = idx[o.id];
+        var actual = null;
+        if (i !== undefined && filas[i][1]) { try { actual = JSON.parse(filas[i][1]); } catch (e) {} }
+        var nuevo;
+        if (o.op === 'delete') {
+          if (i !== undefined) borrar.push(i + 2);
+          delete idx[o.id];
+          return;
+        } else if (o.op === 'update') {
+          if (!actual) return; // ya no existe (alguien la borró)
+          nuevo = actual;
+          for (var k in o.data) nuevo[k] = o.data[k];
+        } else {
+          nuevo = o.data || {};
+        }
+        var fila = [o.id, JSON.stringify(nuevo), ahora, quien];
+        if (i !== undefined) {
+          sh.getRange(i + 2, 1, 1, 4).setValues([fila]);
+          filas[i] = fila;
+        } else {
+          sh.appendRow(fila);
+          filas.push(fila);
+          idx[o.id] = filas.length - 1;
+        }
+      });
+      borrar.sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r); });
+    });
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return cargar_();
+}
