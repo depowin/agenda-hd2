@@ -221,15 +221,16 @@ function llamar(accion,ops){
  return(async()=>{
   const conTiempo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko({code:'sesion'}),ms))]);
   const t=await conTiempo(Auth.token(),Auth.hay()?1000:8000).catch(e=>{throw e});
-  let r;try{const res=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:t,accion,ops})});r=await res.json()}catch(e){throw{code:'red',e}}
+  let r,txt='';try{const res=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:t,accion,ops})});txt=await res.text()}catch(e){throw{code:'red',msg:navigator.onLine?'No se pudo contactar con Apps Script. Revisa que la implementación tenga acceso "Cualquier usuario".':'Sin conexión a internet.'}}
+  try{r=JSON.parse(txt)}catch(e){throw{code:'red',msg:'Apps Script no respondió con datos (¿acceso "Cualquier usuario" y "Ejecutar como: Yo"?). Respuesta: '+txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,120)}}
   if(r.error==='sesion'){Auth.caducado();throw{code:'sesion'}}
   if(r.error==='permiso')throw{code:'permiso',email:r.email};
-  if(r.error)throw{code:'red',e:r.detalle};
+  if(r.error)throw{code:'red',msg:'Error en Apps Script: '+(r.detalle||r.error)};
   return r})()}
 function gasDB(){
  const LS='hd2-cache',LQ='hd2-cola';const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
  const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
- let store=rd(LS,{}),cola=rd(LQ,[]),subs=[],enviando=false,timer=null,ok=false,error='',ultima=null;
+ let ultErr='',store=rd(LS,{}),cola=rd(LQ,[]),subs=[],enviando=false,timer=null,ok=false,error='',ultima=null;
  const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
  const aplicar=(st,o)=>{if(o.op==='delete')delete st[o.path];else if(o.op==='update'){if(st[o.path])Object.assign(st[o.path],clone(o.data))}else st[o.path]=clone(o.data)};
  const emit=()=>subs.forEach(f=>f());
@@ -246,7 +247,7 @@ function gasDB(){
    .catch(e=>{console.warn(e);enviando=false;error=e?.code||'red';pintar();
     if(error==='permiso')toast(e.email?'La cuenta '+e.email+' no tiene acceso. Pide que te compartan la hoja.':'No tienes permiso para usar la hoja. Pide que te la compartan.');
     else if(error==='sesion'){if(!Object.keys(store).length)Auth.abrir()}
-    else programar(30000);
+    else{programar(30000);if(e?.msg){ultErr=e.msg;if(API)toast(e.msg)}}
     if(!ok&&Object.keys(store).length){ok=true;emit()}res()})});
  const programar=ms=>{clearTimeout(timer);timer=setTimeout(sync,ms)};
  const cambio=o=>{aplicar(store,o);cola.push(clone(o));wr(LS,store);wr(LQ,cola);pintar();emit();programar(2500)};
@@ -283,7 +284,7 @@ const hl=n=>n?(n+(ht(n)?' · '+ht(n):'')):'';
 const uid=()=>Math.random().toString(16).slice(2,10);
 const blank=f=>({fecha:f,tipo:'Normal',preside:'',dirige:'',reconocimiento:'',pianista:'',director:'',oracionApertura:'',oracionCierre:'',himnoApertura:null,himnoSacramental:null,himnoIntermedio:null,himnoFinal:null,anuncios:'',asuntos:'',relevos:[],prepara:'',bendice:'',reparte:'',testimonios:'',discursos:[],notas:'',asistenciaPresencial:null,asistenciaOnline:null,finalizada:false});
 const cur=()=>S.agendas[S.fecha]||(S.agendas[S.fecha]=blank(S.fecha));
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3200)}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',Math.max(3200,String(m).length*70))}
 try{S.fecha=localStorage.getItem('hd2-fecha');S.tab=localStorage.getItem('hd2-tab')}catch(e){}
 if(!S.fecha||S.fecha<domingo(null,-1))S.fecha=domingo();
 
