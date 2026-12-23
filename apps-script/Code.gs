@@ -81,7 +81,7 @@ function exigirHtml_() {
 }
 
 /** Llamadas desde la página de Apps Script (google.script.run). */
-function cargar() { exigirHtml_(); return cargar_(); }
+function cargar(rev) { exigirHtml_(); return cargarSiCambia_(rev); }
 function sincronizar(ops) { exigirHtml_(); return sincronizar_(ops, usuario_()); }
 
 /* ---------- API para la app instalable (fetch desde otra web) ---------- */
@@ -93,7 +93,7 @@ function doPost(e) {
     if (!email) r = { error: 'sesion' };
     else if (!permitido_(email)) r = { error: 'permiso', email: email };
     else if (b.accion === 'sincronizar') r = sincronizar_(b.ops || [], email);
-    else r = cargar_();
+    else r = cargarSiCambia_(b.rev);
     if (email) r.usuario = email;
   } catch (err) {
     r = { error: 'servidor', detalle: String(err) };
@@ -115,6 +115,15 @@ function verificarToken_(token) {
   return t.email;
 }
 
+/* ---------- Versión de los datos: evita leer la hoja si nada cambió ---------- */
+function rev_() { return PropertiesService.getScriptProperties().getProperty('rev') || '0'; }
+function subirRev_() { var r = String(Date.now()); PropertiesService.getScriptProperties().setProperty('rev', r); return r; }
+function cargarSiCambia_(rev) {
+  var actual = rev_();
+  if (rev && rev === actual && actual !== '0') return { sinCambios: true, rev: actual };
+  return cargar_();
+}
+
 /** Devuelve todos los datos. La primera vez, si la app está vacía, trae los de AppSheet. */
 function cargar_() {
   var docs = leerTodo_(), msg = '';
@@ -123,7 +132,8 @@ function cargar_() {
     msg = importar_();
     docs = leerTodo_();
   }
-  return { docs: docs, hora: new Date().toISOString(), msg: msg };
+  var r = rev_(); if (r === '0') r = subirRev_();
+  return { docs: docs, hora: new Date().toISOString(), msg: msg, rev: r };
 }
 
 /** Menú en la hoja para volver a importar a mano. */
@@ -188,6 +198,7 @@ function sincronizar_(ops, quien) {
       borrar.sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r); });
     });
     SpreadsheetApp.flush();
+    if (Object.keys(porTab).length) subirRev_();
   } finally {
     lock.releaseLock();
   }
