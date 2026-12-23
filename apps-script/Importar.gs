@@ -137,6 +137,7 @@ function importar_() {
     sh.getRange(sh.getLastRow() + 1, 1, porTab[t].length, 4).setValues(porTab[t]);
   });
 
+  if (ops.length || n.himnos) subirRev_();
   var msg = 'Importado de AppSheet: ' + n.agendas + ' agendas, ' + n.personas + ' personas, ' + n.himnos + ' himnos nuevos.';
   Logger.log(msg);
   return msg;
