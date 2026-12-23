@@ -41,7 +41,7 @@ header.top{background:light-dark(#1a73e8,#1557b0);color:#fff;padding:calc(14px +
 header.top .in{max-width:1100px;margin:auto}
 .hdrow{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .modo{background:transparent;color:#fff;border-color:#fff8;font-size:14px;padding:6px 12px;min-height:40px;white-space:nowrap}
-#login{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}#login[hidden]{display:none}.lbox{text-align:center;max-width:340px;display:grid;gap:10px;justify-items:center}.lbox img{border-radius:18px}.lbox h2{margin:6px 0 0}.lbox p{margin:0;color:var(--mute)}.lbox .lmsg{margin:10px 0;color:var(--ink)}#gbtn{min-height:44px}
+#login{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}#login[hidden]{display:none}.lbox{text-align:center;max-width:340px;display:grid;gap:10px;justify-items:center}.lbox img{border-radius:18px}.lbox h2{margin:6px 0 0}.lbox p{margin:0;color:var(--mute)}.lbox .lmsg{margin:10px 0;color:var(--ink)}.lbox .lico{font-size:56px;line-height:1}.lbox .lsub{margin-top:14px;font-size:14px}.lbox .pri{min-width:200px}#gbtn{min-height:44px}
 @keyframes hd2gira{to{transform:rotate(360deg)}}@keyframes hd2ok{0%{transform:scale(1)}40%{transform:scale(1.15);background:#fff;color:#1a7f37}100%{transform:scale(1)}}.modo.sync .ic{display:inline-block}.modo.sync .spin{display:block;transform-origin:50% 50%;animation:hd2gira .8s linear infinite}.modo.sync.girando .ic{display:inline-flex;align-items:center;justify-content:center;width:1.2em;height:1.2em;vertical-align:middle}.modo.sync.girando{opacity:.85}.modo.sync.hecho{animation:hd2ok .6s ease}@media(prefers-reduced-motion:reduce){.modo.sync .spin,.modo.sync.hecho{animation:none}}
 .faltan{margin:8px 2px 0;font-size:14px;color:var(--warn)}
 .hbtns{display:flex;gap:8px;justify-content:flex-end;flex:none}.modo.sync.pend{background:#fff;color:#1a73e8;border-color:#fff}
@@ -217,15 +217,20 @@ const Auth=(()=>{if(!API)return null;
  const gis=()=>new Promise(res=>{if(window.google?.accounts?.id)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>res();s.onerror=()=>res();document.head.appendChild(s)});
  const init=async()=>{await gis();if(!window.google?.accounts?.id||iniciado)return;iniciado=true;
   google.accounts.id.initialize({client_id:CFG.clientId,callback:r=>guardar(r.credential),auto_select:true,use_fedcm_for_prompt:true,cancel_on_tap_outside:false})};
- const abrir=async(msg)=>{let o=document.getElementById('login');if(!o){o=document.createElement('div');o.id='login';document.body.appendChild(o)}
-  o.innerHTML='<div class="lbox"><img src="icon-192.png" alt="" width="72" height="72"><h2>Agenda sacramental</h2><p>Barrio Heidelberg 2</p><p class="lmsg">'+esc(msg||'Entra con tu cuenta de Google para ver y editar las agendas.')+'</p><div id="gbtn"></div>'+((()=>{try{return(localStorage.getItem('hd2-cache')||'{}').length>2}catch(e){return false}})()?'<button class="ghost" id="lcerrar">Seguir sin conectar</button>':'')+'</div>';
+ const abrir=async(msg,modo)=>{let o=document.getElementById('login');if(!o){o=document.createElement('div');o.id='login';document.body.appendChild(o)}
+  const sinAcceso=modo==='permiso',em=tok?.email||'';
+  o.innerHTML='<div class="lbox">'+(sinAcceso
+   ?'<div class="lico">⛔</div><h2>Esta cuenta no tiene acceso</h2>'+(em?'<p>Has entrado como <b>'+esc(em)+'</b></p>':'')+'<p class="lmsg">Para usar la agenda, pide al obispado que comparta la hoja de la agenda con este correo. Cuando te avisen, pulsa <b>Reintentar</b>.</p><button class="pri" id="lretry">Reintentar</button><p class="lsub">¿Tienes otra cuenta de Google con acceso?</p>'
+   :'<img src="icon-192.png" alt="" width="72" height="72"><h2>Agenda sacramental</h2><p>Barrio Heidelberg 2</p><p class="lmsg">'+esc(msg||'Entra con tu cuenta de Google para ver y editar las agendas.')+'</p>')
+   +'<div id="gbtn"></div>'+(!sinAcceso&&(()=>{try{return(localStorage.getItem('hd2-cache')||'{}').length>2}catch(e){return false}})()?'<button class="ghost" id="lcerrar">Seguir sin conectar</button>':'')+'</div>';
   o.hidden=false;const c=document.getElementById('lcerrar');if(c)c.onclick=cerrar;
-  await init();if(window.google?.accounts?.id)google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:'filled_blue',size:'large',shape:'pill',text:'signin_with',locale:'es'});else document.getElementById('gbtn').textContent='No se pudo cargar el inicio de sesión de Google. Revisa la conexión.'};
+  const r=document.getElementById('lretry');if(r)r.onclick=()=>{r.disabled=true;r.textContent='Comprobando…';dispatchEvent(new Event('hd2-login'))};
+  await init();if(window.google?.accounts?.id){if(sinAcceso)google.accounts.id.disableAutoSelect();google.accounts.id.renderButton(document.getElementById('gbtn'),{theme:sinAcceso?'outline':'filled_blue',size:'large',shape:'pill',text:sinAcceso?'continue_with':'signin_with',locale:'es'})}else document.getElementById('gbtn').textContent='No se pudo cargar el inicio de sesión de Google. Revisa la conexión.'};
  const cerrar=()=>{const o=document.getElementById('login');if(o)o.hidden=true};
  const silencioso=async()=>{await init();if(window.google?.accounts?.id)google.accounts.id.prompt()};
  return{
   token:()=>new Promise(res=>{if(valido())return res(tok.t);espera.push(res);silencioso()}),
-  hay:valido,email:()=>tok?.email||'',abrir,
+  hay:valido,email:()=>tok?.email||'',abrir,cerrar,
   salir:()=>{tok=null;try{localStorage.removeItem('hd2-token')}catch(e){}if(window.google?.accounts?.id)google.accounts.id.disableAutoSelect();abrir()},
   caducado:()=>{tok=null;try{localStorage.removeItem('hd2-token')}catch(e){}}}})();
 function llamar(accion,ops){
@@ -242,7 +247,7 @@ function llamar(accion,ops){
 function gasDB(){
  const LS='hd2-cache',LQ='hd2-cola';const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
  const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
- let ultErr='',store=rd(LS,{}),cola=rd(LQ,[]),subs=[],enviando=false,timer=null,ok=false,error='',ultima=null;
+ let de=rd('hd2-cache-de',''),ultErr='',store=rd(LS,{}),cola=rd(LQ,[]),subs=[],enviando=false,timer=null,ok=false,error='',ultima=null;
  const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
  const aplicar=(st,o)=>{if(o.op==='delete')delete st[o.path];else if(o.op==='update'){if(st[o.path])Object.assign(st[o.path],clone(o.data))}else st[o.path]=clone(o.data)};
  const emit=()=>subs.forEach(f=>f());
@@ -255,12 +260,14 @@ function gasDB(){
  const sync=()=>new Promise(res=>{if(enviando){res();return}enviando=true;pintar();
   const lote=cola.slice();
   llamar(lote.length?'sincronizar':'cargar',lote).then(r=>{cola=cola.slice(lote.length);const st=r.docs||{};cola.forEach(o=>aplicar(st,o));store=st;
-    wr(LS,store);wr(LQ,cola);enviando=false;error='';ok=true;ultima=new Date();pintar();{const b=document.getElementById('sync');if(b){b.classList.remove('hecho');void b.offsetWidth;b.classList.add('hecho')}}emit();if(r.msg)toast(r.msg);if(cola.length)programar(1500);res()})
+    wr(LS,store);wr(LQ,cola);if(API){de=Auth.email();wr('hd2-cache-de',de);Auth.cerrar()}enviando=false;error='';ok=true;ultima=new Date();pintar();{const b=document.getElementById('sync');if(b){b.classList.remove('hecho');void b.offsetWidth;b.classList.add('hecho')}}emit();if(r.msg)toast(r.msg);if(cola.length)programar(1500);res()})
    .catch(e=>{console.warn(e);enviando=false;error=e?.code||'red';pintar();
-    if(error==='permiso')toast(e.email?'La cuenta '+e.email+' no tiene acceso. Pide que te compartan la hoja.':'No tienes permiso para usar la hoja. Pide que te la compartan.');
+    if(error==='permiso'){if(API){if(de!==Auth.email()&&Object.keys(store).length){store={};emit()}Auth.abrir('','permiso')}else toast('No tienes permiso para usar la hoja. Pide que te la compartan.')}
     else if(error==='sesion'){if(!Object.keys(store).length)Auth.abrir()}
     else{programar(30000);if(e?.msg){ultErr=e.msg;if(API)toast(e.msg)}}
-    if(!ok&&Object.keys(store).length){ok=true;emit()}res()})});
+    if(!ok&&Object.keys(store).length&&error!=='permiso'){ok=true;emit()}res()})});
+ const ajena=()=>API&&de&&Auth.email()&&de!==Auth.email();
+ if(ajena())store={};
  const programar=ms=>{clearTimeout(timer);timer=setTimeout(sync,ms)};
  const cambio=o=>{aplicar(store,o);cola.push(clone(o));wr(LS,store);wr(LQ,cola);pintar();emit();programar(2500)};
  const snapD=p=>({id:p.split('/').pop(),exists:p in store,data:()=>store[p],metadata:{fromCache:!ok}});
@@ -272,8 +279,8 @@ function gasDB(){
   collection:c=>({onSnapshot:n=>{const f=()=>{const docs=Object.keys(store).filter(k=>k.startsWith(c+'/')&&k.split('/').length===2).map(snapD);n({docs,size:docs.length,metadata:{fromCache:!ok}})};subs.push(f);if(ok||Object.keys(store).length)setTimeout(f,0);return()=>{}}}),
   sync};
  document.addEventListener('click',e=>{if(!e.target.closest('#sync'))return;if(typeof flushAll==='function')flushAll();
-  if(API&&(error==='sesion'||error==='permiso'))Auth.abrir(error==='permiso'?'Esta cuenta no tiene acceso a la hoja. Entra con otra cuenta o pide que te la compartan.':'');else sync()});
- if(API)addEventListener('hd2-login',()=>{error='';sync()});
+  if(API&&(error==='sesion'||error==='permiso'))Auth.abrir('',error==='permiso'?'permiso':'');else sync()});
+ if(API)addEventListener('hd2-login',()=>{error='';if(ajena()&&Object.keys(store).length){store={};emit()}sync()});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
  addEventListener('online',()=>sync());
  setInterval(()=>{if(document.visibilityState==='visible'&&!cola.length)sync()},60000);
