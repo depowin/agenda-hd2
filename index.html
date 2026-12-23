@@ -233,34 +233,39 @@ const Auth=(()=>{if(!API)return null;
   hay:valido,email:()=>tok?.email||'',abrir,cerrar,
   salir:()=>{tok=null;try{localStorage.removeItem('hd2-token')}catch(e){}if(window.google?.accounts?.id)google.accounts.id.disableAutoSelect();abrir()},
   caducado:()=>{tok=null;try{localStorage.removeItem('hd2-token')}catch(e){}}}})();
-function llamar(accion,ops){
- if(!API)return new Promise((ok,ko)=>{const r=google.script.run.withSuccessHandler(ok).withFailureHandler(e=>ko({code:/permiso/i.test(String(e?.message||e))?'permiso':'red',e}));accion==='sincronizar'?r.sincronizar(ops):r.cargar()});
+function llamar(accion,ops,rev){
+ if(!API)return new Promise((ok,ko)=>{const r=google.script.run.withSuccessHandler(ok).withFailureHandler(e=>ko({code:/permiso/i.test(String(e?.message||e))?'permiso':'red',e}));accion==='sincronizar'?r.sincronizar(ops):r.cargar(rev||'')});
  return(async()=>{
   const conTiempo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko({code:'sesion'}),ms))]);
   const t=await conTiempo(Auth.token(),Auth.hay()?1000:8000).catch(e=>{throw e});
-  let r,txt='';try{const res=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:t,accion,ops})});txt=await res.text()}catch(e){throw{code:'red',msg:navigator.onLine?'No se pudo contactar con Apps Script. Revisa que la implementación tenga acceso "Cualquier usuario".':'Sin conexión a internet.'}}
+  let r,txt='';try{const res=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:t,accion,ops,rev})});txt=await res.text()}catch(e){throw{code:'red',msg:navigator.onLine?'No se pudo contactar con Apps Script. Revisa que la implementación tenga acceso "Cualquier usuario".':'Sin conexión a internet.'}}
   try{r=JSON.parse(txt)}catch(e){throw{code:'red',msg:'Apps Script no respondió con datos (¿acceso "Cualquier usuario" y "Ejecutar como: Yo"?). Respuesta: '+txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,120)}}
   if(r.error==='sesion'){Auth.caducado();throw{code:'sesion'}}
   if(r.error==='permiso')throw{code:'permiso',email:r.email};
   if(r.error)throw{code:'red',msg:'Error en Apps Script: '+(r.detalle||r.error)};
   return r})()}
+const REUNION_DEF={hora:'11:00',duracion:60};
+function enReunion(){const r=S.reunion||REUNION_DEF;if(!r.hora)return false;const n=new Date(),f=hoy();
+ if(n.getDay()!==0&&!S.exists?.[f])return false;const[h,m]=r.hora.split(':').map(Number),ahora=n.getHours()*60+n.getMinutes(),ini=h*60+m;
+ return ahora>=ini-30&&ahora<=ini+(r.duracion||60)}
 function gasDB(){
  const LS='hd2-cache',LQ='hd2-cola';const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
  const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
- let de=rd('hd2-cache-de',''),ultErr='',store=rd(LS,{}),cola=rd(LQ,[]),subs=[],enviando=false,timer=null,ok=false,error='',ultima=null;
+ let rev='',silencio=false,de=rd('hd2-cache-de',''),ultErr='',store=rd(LS,{}),cola=rd(LQ,[]),subs=[],enviando=false,timer=null,ok=false,error='',ultima=null;
  const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
  const aplicar=(st,o)=>{if(o.op==='delete')delete st[o.path];else if(o.op==='update'){if(st[o.path])Object.assign(st[o.path],clone(o.data))}else st[o.path]=clone(o.data)};
  const emit=()=>subs.forEach(f=>f());
  const ic=(i,t)=>'<span class="ic">'+i+'</span><span class="tx"> '+t+'</span>';
  const pintar=()=>{const b=document.getElementById('sync');if(!b)return;b.hidden=false;
   const n=cola.length;b.classList.toggle('pend',n>0||!!error);
-  b.innerHTML=enviando?ic('<svg class="spin" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>','Sincronizando…'):error==='sesion'?ic('🔑'+(n?' '+n:''),'Entrar'):error==='permiso'?ic('⛔','Sin acceso'):error?ic('⚠️'+(n?' '+n:''),'Sin conexión · Reintentar'):n?ic('⟳ '+n,'Sincronizar'):ic('✓','Sincronizado');
-  b.classList.toggle('girando',enviando);b.setAttribute('aria-label',b.textContent.trim());
+  b.innerHTML=enviando&&!silencio?ic('<svg class="spin" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>','Sincronizando…'):error==='sesion'?ic('🔑'+(n?' '+n:''),'Entrar'):error==='permiso'?ic('⛔','Sin acceso'):error?ic('⚠️'+(n?' '+n:''),'Sin conexión · Reintentar'):n?ic('⟳ '+n,'Sincronizar'):ic('✓','Sincronizado');
+  b.classList.toggle('girando',enviando&&!silencio);b.setAttribute('aria-label',b.textContent.trim());
   b.title=(ultima?'Última sincronización: '+ultima.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'')+(API&&Auth.email()?' · '+Auth.email():'')};
- const sync=()=>new Promise(res=>{if(enviando){res();return}enviando=true;pintar();
+ const sync=(callado)=>new Promise(res=>{if(enviando){res();return}enviando=true;silencio=!!callado&&!cola.length;if(!silencio)pintar();
   const lote=cola.slice();
-  llamar(lote.length?'sincronizar':'cargar',lote).then(r=>{cola=cola.slice(lote.length);const st=r.docs||{};cola.forEach(o=>aplicar(st,o));store=st;
-    wr(LS,store);wr(LQ,cola);if(API){de=Auth.email();wr('hd2-cache-de',de);Auth.cerrar()}enviando=false;error='';ok=true;ultima=new Date();pintar();{const b=document.getElementById('sync');if(b){b.classList.remove('hecho');void b.offsetWidth;b.classList.add('hecho')}}emit();if(r.msg)toast(r.msg);if(cola.length)programar(1500);res()})
+  llamar(lote.length?'sincronizar':'cargar',lote,ok&&!lote.length?rev:'').then(r=>{cola=cola.slice(lote.length);if(r.rev)rev=r.rev;
+    if(!r.sinCambios){const st=r.docs||{};cola.forEach(o=>aplicar(st,o));if(ok&&JSON.stringify(st)===JSON.stringify(store))r.sinCambios=true;else store=st}
+    wr(LS,store);wr(LQ,cola);if(API){de=Auth.email();wr('hd2-cache-de',de);Auth.cerrar()}enviando=false;error='';ok=true;ultima=new Date();pintar();if(!silencio||!r.sinCambios){const b=document.getElementById('sync');if(b){b.classList.remove('hecho');void b.offsetWidth;b.classList.add('hecho')}}if(!r.sinCambios)emit();if(r.msg)toast(r.msg);if(cola.length)programar(1500);res()})
    .catch(e=>{console.warn(e);enviando=false;error=e?.code||'red';pintar();
     if(error==='permiso'){if(API){if(de!==Auth.email()&&Object.keys(store).length){store={};emit()}Auth.abrir('','permiso')}else toast('No tienes permiso para usar la hoja. Pide que te la compartan.')}
     else if(error==='sesion'){if(!Object.keys(store).length)Auth.abrir()}
@@ -281,9 +286,9 @@ function gasDB(){
  document.addEventListener('click',e=>{if(!e.target.closest('#sync'))return;if(typeof flushAll==='function')flushAll();
   if(API&&(error==='sesion'||error==='permiso'))Auth.abrir('',error==='permiso'?'permiso':'');else sync()});
  if(API)addEventListener('hd2-login',()=>{error='';if(ajena()&&Object.keys(store).length){store={};emit()}sync()});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync(true)});
  addEventListener('online',()=>sync());
- setInterval(()=>{if(document.visibilityState==='visible'&&!cola.length)sync()},60000);
+ setInterval(()=>{if(document.visibilityState==='visible'&&!cola.length&&!enviando&&(enReunion()||!ultima||Date.now()-ultima>=58000))sync(true)},10000);
  setTimeout(()=>{pintar();if(API&&!Auth.hay()&&!Object.keys(store).length)Auth.abrir();sync()},0);
  return db}
 const $=s=>document.querySelector(s),app=$('#app');
@@ -581,7 +586,11 @@ function vCalendario(){const h=hoy(),A=Object.values(S.agendas).filter(a=>S.exis
  if(calModo==='proximas'){const start=domingo();const fechas=new Set(A.filter(a=>a.fecha>=start).map(a=>a.fecha));for(let i=0;i<12;i++)fechas.add(domingo(start,i));
   html+=[...fechas].sort().map(item).join('')}
  else html+=A.filter(a=>a.fecha<domingo()).sort((x,y)=>y.fecha.localeCompare(x.fecha)).map(a=>item(a.fecha)).join('')||'<p class="note">No hay agendas anteriores.</p>';
- app.innerHTML=html+'</div>';
+ const rr=S.reunion||REUNION_DEF;
+ html+='</div><section class="card" style="margin-top:18px"><h3>⏰ Horario de la reunión</h3><p class="hint" style="margin:-4px 0 10px">Los domingos, desde media hora antes y hasta que termina, la app busca cambios cada 10 segundos para que quien dirige vea al momento lo que otros cambien. El resto del tiempo, cada minuto.</p><div class="fields"><label>Empieza a las<input type="time" id="rhora" value="'+esc(rr.hora||'')+'"></label><label>Dura<select id="rdur">'+[60,75,90,120].map(m=>'<option value="'+m+'"'+((rr.duracion||60)===m?' selected':'')+'>'+(m===60?'1 hora':m===90?'1 hora y media':m===120?'2 horas':m+' minutos')+'</option>').join('')+'</select></label></div></section>';
+ app.innerHTML=html;
+ const gR=()=>{if(S.ro)return;const d={hora:$('#rhora').value,duracion:+$('#rdur').value};S.reunion=d;db.doc('config/reunion').set(d).then(()=>toast(d.hora?'Horario guardado':'Horario quitado')).catch(()=>toast('No se pudo guardar el horario'))};
+ $('#rhora').onchange=gR;$('#rdur').onchange=gR;if(S.ro){$('#rhora').disabled=true;$('#rdur').disabled=true}
  $('#cp').onclick=()=>{calModo='proximas';vCalendario()};$('#ca').onclick=()=>{calModo='anteriores';vCalendario()};
  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{go(b.dataset.go);location.hash='agenda'})}
 function item(f){const a=S.exists[f]&&S.agendas[f];if(!a)return '<button class="item empty" data-go="'+f+'"><span class="d">'+esc(corta(f))+'</span><span class="m">Sin planificar</span><span class="chip acc">Crear</span></button>';
@@ -674,6 +683,8 @@ addEventListener('pagehide',flushAll);
 
 /* ---------- datos ---------- */
 function onData(){if(!S.ok.a||!S.ok.p)return;datalists();const v=view();
+ const firma=JSON.stringify(S.agendas[S.fecha]||null),cambio=S.firma!==undefined&&S.firma!==firma;S.firma=firma;
+ if(v==='pulpito'){if(!cambio)return;const w=$('#pw'),st=w?w.scrollTop:null;render();if(st!=null)requestAnimationFrame(()=>requestAnimationFrame(()=>{const x=$('#pw');if(x)x.scrollTop=st}));toast('Agenda actualizada');return}
  if(v==='agenda'&&app.querySelector('[data-f]')){fill(false);lists()}
  else if((v==='personas'&&(selP||nuevaP))||(v==='himnos'&&(selH||nuevoH))||app.querySelector('.prow.sw'))return;
  else if(v==='agenda'||v==='pulpito'||v==='calendario'||!app.querySelector('input:focus'))render()}
@@ -688,6 +699,7 @@ function onData(){if(!S.ok.a||!S.ok.p)return;datalists();const v=view();
   if(!A[S.fecha]&&S.agendas[S.fecha]&&!E[S.fecha])A[S.fecha]=S.agendas[S.fecha];
   S.agendas=A;S.exists=E;S.ok.a=true;onData()},err);
  db.collection('personas').onSnapshot(snap=>{const P={};snap.docs.forEach(d=>P[d.id]=structuredClone(d.data()));S.personas=P;S.ok.p=true;onData()},err);
+ db.doc('config/reunion').onSnapshot(s=>{S.reunion=s.exists?structuredClone(s.data()):null},()=>{});
  db.doc('config/himnos').onSnapshot(s=>{S.himnos=s.exists?structuredClone(s.data().lista||{}):{};S.himArch=s.exists?structuredClone(s.data().archivados||{}):{};S.ok.h=true;if(S.ok.a&&S.ok.p)onData()},err);
 })();
 render();
