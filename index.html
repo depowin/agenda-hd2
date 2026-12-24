@@ -237,12 +237,15 @@ let HORA=HORA_DEF,db=null,listo=false;
 const tx=v=>v==null?'':String(v),nu=v=>Number(v)||0,lista=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
 const uid=()=>Math.random().toString(16).slice(2,10).padEnd(8,'0');
 const AN=(e,t,c,l,d,ok)=>({e:tx(e),t:tx(t),c:tx(c),l:tx(l),d:tx(d),ok:ok?1:0});
-const nueva=f=>({tipo:dia(f).getDate()<=7?'Ayuno y testimonio':'Normal',preside:'',dirige:'',rec:'',piano:'',musica:'',h1:0,o1:'',an:[],re:[],ot:'',otok:0,hs:0,prep:'',ben:'',rep:'',me:[{t:'d',p:'',tema:'',est:'',rec:0},{t:'d',p:'',tema:'',est:'',rec:0}],te:'',h3:0,o2:'',ap:'',ao:'',no:''});
+// Conferencia General: el primer domingo de abril y el de octubre. No hay reunión en el barrio.
+const CONF=f=>/-(04|10)-0[1-7]$/.test(f)&&dia(f).getDay()===0;
+const nueva=f=>({tipo:CONF(f)?'Conferencia General':dia(f).getDate()<=7?'Ayuno y testimonio':'Normal',fijo:0,preside:'',dirige:'',rec:'',piano:'',musica:'',h1:0,o1:'',an:[],re:[],ot:'',otok:0,hs:0,prep:'',ben:'',rep:'',me:[{t:'d',p:'',tema:'',est:'',rec:0},{t:'d',p:'',tema:'',est:'',rec:0}],te:'',h3:0,o2:'',ap:'',ao:'',no:''});
 // Los relevos de antes de este día no llevan marca de "presentado": se dan por presentados.
 const DESDE='2026-12-27';
 const lleno=x=>!!(x.t||x.c||x.l||x.d);
 // Los anuncios se guardan por partes (avisos) y también como texto seguido (anuncios), como se hacía antes.
 const textoAn=L=>L.filter(lleno).map(x=>[x.t?[x.e,x.t].filter(Boolean).join(' '):'',[x.c&&'🕑 '+x.c,x.l&&'📍 '+x.l].filter(Boolean).join(' '),x.d].filter(Boolean).join('\n')).join('\n\n');
+const conDatos=x=>['preside','dirige','oracionApertura','oracionCierre','himnoApertura','himnoSacramental','himnoFinal','anuncios','asuntos','notas','asistenciaPresencial'].some(k=>x[k])||lista(x.discursos).some(d=>d.persona)||lista(x.relevos).length>0;
 function entraA(f,x){const a=nueva(f),txt=tx(x.anuncios);
  let an=lista(x.avisos).map(y=>AN(y.e,y.t,y.c,y.l,y.d,y.ok));if(!Array.isArray(x.avisos)||textoAn(an)!==txt)an=txt.trim()?[AN('','','','',txt)]:[];
  // posIntermedio: qué lugar ocupa el himno intermedio; -1 si no hay; sin valor en las agendas de antes (iba delante del 3.er discurso)
@@ -251,15 +254,17 @@ function entraA(f,x){const a=nueva(f),txt=tx(x.anuncios);
  if(pi==null){me=me.filter(m=>m.d.p||m.d.tema)}
  let pos=pi??-1;if(pos<0&&x.himnoIntermedio){pos=me.findIndex(m=>m.n>=3);if(pos<=0)pos=Math.max(1,Math.floor(me.length/2))}
  me=me.map(m=>m.d);if(pi==null&&!me.length)me=nueva(f).me;if(pos>=0)me.splice(Math.min(pos,me.length),0,{t:'h',n:nu(x.himnoIntermedio)});
- return{...a,tipo:tx(x.tipo)||'Normal',preside:tx(x.preside),dirige:tx(x.dirige),rec:tx(x.reconocimiento),piano:tx(x.pianista),musica:tx(x.director),h1:nu(x.himnoApertura),o1:tx(x.oracionApertura),an,
+ // Si alguien eligió el tipo a mano ese día, se respeta; una reunión pasada con datos tampoco se cambia.
+ const conf=CONF(f)&&!x.tipoManual&&(f>=hoy()||!conDatos(x));
+ return{...a,tipo:conf?'Conferencia General':tx(x.tipo)||'Normal',fijo:x.tipoManual?1:0,preside:tx(x.preside),dirige:tx(x.dirige),rec:tx(x.reconocimiento),piano:tx(x.pianista),musica:tx(x.director),h1:nu(x.himnoApertura),o1:tx(x.oracionApertura),an,
   re:lista(x.relevos).map(r=>({t:r.tipo==='Relevo'?'Relevo':'Sostenimiento',p:tx(r.persona),l:tx(r.llamamiento),ok:(r.ok??(f<DESDE))?1:0,de:/^\d{4}-\d\d-\d\d$/.test(r.de)?r.de:''})),
   ot:tx(x.asuntos),otok:x.asuntosOk?1:0,hs:nu(x.himnoSacramental),prep:tx(x.prepara),ben:tx(x.bendice),rep:tx(x.reparte),me,te:tx(x.testimonios),h3:nu(x.himnoFinal),o2:tx(x.oracionCierre),ap:tx(x.asistenciaPresencial),ao:tx(x.asistenciaOnline),no:tx(x.notas)}}
 function saleA(a){const d=a.me.filter(m=>m.t==='d'),h=a.me.findIndex(m=>m.t==='h'),an=a.an.filter(lleno);
- return{tipo:a.tipo,preside:a.preside,dirige:a.dirige,reconocimiento:a.rec,pianista:a.piano,director:a.musica,himnoApertura:a.h1||null,oracionApertura:a.o1,anuncios:textoAn(an),avisos:an.map(x=>AN(x.e,x.t,x.c,x.l,x.d,x.ok)),
+ return{tipo:a.tipo,tipoManual:a.fijo?1:0,preside:a.preside,dirige:a.dirige,reconocimiento:a.rec,pianista:a.piano,director:a.musica,himnoApertura:a.h1||null,oracionApertura:a.o1,anuncios:textoAn(an),avisos:an.map(x=>AN(x.e,x.t,x.c,x.l,x.d,x.ok)),
   relevos:a.re.filter(x=>x.p||x.l).map(x=>({tipo:x.t,persona:x.p,llamamiento:x.l,ok:x.ok?1:0,...(x.de?{de:x.de}:{})})),asuntos:a.ot,asuntosOk:a.otok?1:0,himnoSacramental:a.hs||null,prepara:a.prep,bendice:a.ben,reparte:a.rep,
   discursos:d.map((m,i)=>({persona:m.p,tema:m.tema,orden:i+1,estado:m.est||'',recordado:m.rec?1:0})),himnoIntermedio:h<0?null:a.me[h].n||null,posIntermedio:h,testimonios:a.te,himnoFinal:a.h3||null,oracionCierre:a.o2,
   asistenciaPresencial:a.ap===''?null:nu(a.ap),asistenciaOnline:a.ao===''?null:nu(a.ao),notas:a.no}}
-const JUNTOS=[['discursos','himnoIntermedio','posIntermedio'],['anuncios','avisos']]; // si cambia uno, se envían todos
+const JUNTOS=[['tipo','tipoManual'],['discursos','himnoIntermedio','posIntermedio'],['anuncios','avisos']]; // si cambia uno, se envían todos
 const entraP=x=>({n:tx(x.nombre),c:tx(x.cargo),r:Array.isArray(x.roles)?x.roles.map(tx):[],tel:tx(x.telefono),x:x.archivada?1:0});
 const saleP=p=>({nombre:p.n.trim(),cargo:p.c.trim(),roles:p.r,telefono:tx(p.tel).trim(),archivada:!!p.x});
 const saleH=()=>{const l={},x={};for(const[n,h]of Object.entries(D.H))if(!h.nuevo&&h.t.trim()){l[n]=h.t.trim();if(h.x)x[n]=true}return{lista:l,archivados:x}};
@@ -325,7 +330,7 @@ const bTema=()=>'<button class="btn s tema" '+accion('tema')+' aria-label="'+(os
 const EST={'':['Por invitar',''],inv:['Esperando respuesta','⏳'],si:['Confirmado','✓'],no:['No puede','✕']},chip=e=>'<span class="est '+(e||'')+'">'+[EST[e||''][1],EST[e||''][0]].filter(Boolean).join(' ')+'</span>';
 const anun=x=>'<span class="an"><b>'+(x.t||!x.d?esc((x.e||'📣')+' '+(x.t||'Anuncio sin título')):'')+'</b>'+(x.c?'<small>🕑 '+esc(x.c)+'</small>':'')+(x.l?'<small>📍 '+esc(x.l)+'</small>':'')+(x.d?'<small class="det'+(x.t?'':' solo')+'">'+esc(x.d)+'</small>':'')+'</span>';
 const hayA=f=>('agendas/'+f)in R;
-function anPrev(f){const g=Object.keys(D.A).filter(k=>k<f&&D.A[k].an.some(lleno)).sort().pop();if(!g)return null;const cl=x=>norm(x.t||x.d),ya=new Set(ag(f).an.map(cl)),L=D.A[g].an.filter(x=>lleno(x)&&!ya.has(cl(x)));return L.length?{g,L}:null}
+function anPrev(f){const g=Object.keys(D.A).filter(k=>k<f&&!SIN(D.A[k].tipo)&&D.A[k].an.some(lleno)).sort().pop();if(!g)return null;const cl=x=>norm(x.t||x.d),ya=new Set(ag(f).an.map(cl)),L=D.A[g].an.filter(x=>lleno(x)&&!ya.has(cl(x)));return L.length?{g,L}:null}
 const bCopia=f=>{const p=anPrev(f);return p?'<button class="btn s'+(U.open==='an'?' f':'')+'" '+accion('copiaAn')+'>📋 Copiar los del '+fch(p.g)+'</button>':''};
 const seg=L=>'<div class="seg">'+L.map(([t,v])=>'<button aria-pressed="'+(U.sub===v)+'" '+accion('seg',v)+'>'+t+'</button>').join('')+'</div>';
 const fechas=()=>U.ant?Object.keys(D.A).filter(f=>f<ESTE()&&hayA(f)).sort().reverse().slice(0,U.nd):Array.from({length:U.nd},(_,i)=>mas(ESTE(),7*i));
@@ -353,7 +358,7 @@ function vDomingo(){
  const cuando=U.f===e?'Este domingo':U.f===mas(e,7)?'El próximo domingo':U.f===mas(e,-7)?'El domingo pasado':String(dia(U.f).getFullYear());
  let h='<header class="cabe'+(SIN(a.tipo)?' sinb':'')+'"><div class="r r1"><div class="g m">Barrio Heidelberg 2</div>'+(U.f!==e?'<button class="btn s" '+accion('ir',e)+'>Hoy</button>':'')+bTema()+bSync()+'</div><div class="cabag">'+
  '<div class="r cfe"><button class="btn arr" aria-label="Domingo anterior" '+accion('mover',-7)+'>‹</button><button class="fecha" '+accion('tipo')+'><h1>'+fch(U.f)+'</h1><span class="m">'+cuando+', '+esc(a.tipo==='Normal'?'reunión normal':a.tipo)+'</span></button><button class="btn arr" aria-label="Domingo siguiente" '+accion('mover',7)+'>›</button></div>';
- if(SIN(a.tipo))return h+'</div></header>'+bloque(esc(a.tipo),'<p style="margin:6px 4px 10px">Este domingo no hay reunión sacramental en el barrio. Para cambiarlo, toca la fecha.</p>');
+ if(SIN(a.tipo))return h+'</div></header>'+bloque(esc(a.tipo),'<p style="margin:6px 4px 10px">Este domingo no hay reunión sacramental en el barrio. Para cambiarlo, toca la fecha.</p>'+(hayA(U.f)&&conDatos(db.lee('agendas/'+U.f))?'<p class="m" style="margin:0 4px 10px">Lo que ya estaba apuntado para este día se conserva. Para verlo, cambia el tipo de reunión.</p>':''));
  h+='<div class="r cbo"><button class="btn p pulb" aria-label="Abrir Púlpito" '+accion('pulpito')+'>🎤 <span class="abr">Abrir</span>Púlpito</button><button class="btn comb" '+accion('compartir')+'>Compartir</button></div></div></header><div class="cols"><div>';
  const pre=nom(a.preside),dir=nom(a.dirige);
  h+=bloque('Bienvenida',(ab('dir')?caja('👋 Preside y dirige',fP('Preside','preside')+fP('Dirige','dirige')+fT('Reconocimiento de autoridades','rec',1,'Visitas o autoridades presentes')):
@@ -416,8 +421,8 @@ function filasH(){const w=norm(U.q).split(/\s+/).filter(Boolean);
   fl(n,h.x,'<span class="num">'+n+'</span><div class="g"><b>'+esc(h.t)+'</b>'+(cantado(n,'9999')?'<span class="m">'+cantado(n,'9999')+'</span>':'')+'</div>')).join('')||'<p class="nota">No hay ningún himno así.</p>'}
 
 /* ---------- hojas para elegir ---------- */
-function ultima(id,q,antes){let u='',s='';for(const[f,a]of Object.entries(D.A)){const si=q==='o'?a.o1===id||a.o2===id:DISC(a.tipo)&&a.me.some(m=>m.p===id);if(!si||antes&&f>=antes)continue;if(antes||f<hoy()){if(f>u)u=f}else if(!s||f<s)s=f}return{u,s}}
-function cantado(n,menos){let u='';for(const[f,a]of Object.entries(D.A))if(f!==menos&&[a.h1,a.hs,a.h3,...(DISC(a.tipo)?a.me.map(m=>m.n):[])].some(x=>x==n)&&f>u)u=f;return u?(u<hoy()?'Cantado el ':'Elegido para el ')+fch(u):''}
+function ultima(id,q,antes){let u='',s='';for(const[f,a]of Object.entries(D.A)){if(SIN(a.tipo))continue;const si=q==='o'?a.o1===id||a.o2===id:DISC(a.tipo)&&a.me.some(m=>m.p===id);if(!si||antes&&f>=antes)continue;if(antes||f<hoy()){if(f>u)u=f}else if(!s||f<s)s=f}return{u,s}}
+function cantado(n,menos){let u='';for(const[f,a]of Object.entries(D.A))if(f!==menos&&!SIN(a.tipo)&&[a.h1,a.hs,a.h3,...(DISC(a.tipo)?a.me.map(m=>m.n):[])].some(x=>x==n)&&f>u)u=f;return u?(u<hoy()?'Cantado el ':'Elegido para el ')+fch(u):''}
 const TITP={preside:'👋 Preside',dirige:'👋 Dirige',piano:'🎹 Piano',musica:'🎹 Dirige la música',o1:'🙏 Primera oración',o2:'🙏 Última oración'},TITH={h1:'Himno de apertura',hs:'Himno sacramental',h3:'Himno final'};
 const cabH=(t,s)=>'<div class="r"><div class="g"><h2>'+t+'</h2><div class="m" style="margin-top:3px">'+s+'</div></div><button class="btn arr" aria-label="Cerrar" '+accion('cerrar')+'>✕</button></div>';
 function listaHoja(){mUsos=null;const h=U.hoja,w=norm(h.q).split(/\s+/).filter(Boolean),act=leer(ag(h.f),h.r),quitar=act&&!w.length&&h.t!=='t'?'<button class="pp" '+accion('elige','')+'><span class="g m">Dejar sin elegir</span></button>':'';
@@ -532,7 +537,7 @@ const X={
  abrir:k=>{limpia();U.open=k;const a=ag(U.f);if(k==='an'&&!a.an.length)a.an.push(AN('📣',''));if(k==='re'&&!a.re.length)a.re.push({t:'Sostenimiento',p:'',l:''});pinta();verAbierto()},
  listo:()=>{U.open=null;limpia();pinta()},
  persona:(r,f)=>{U.hoja={t:'p',r,f:f||U.f,q:''};ag(U.hoja.f);hoja();pulpito();guardaVuelta()},himno:(r,f)=>{U.hoja={t:'h',r,f:f||U.f,q:''};ag(U.hoja.f);hoja();pulpito()},
- tipo:()=>{U.hoja={t:'tipo',f:U.f};hoja()},ponTipo:t=>{const f=U.hoja.f;U.hoja=null;U.open=null;cambia(()=>ag(f).tipo=t,'Tipo de reunión cambiado')},
+ tipo:()=>{U.hoja={t:'tipo',f:U.f};hoja()},ponTipo:t=>{const f=U.hoja.f;U.hoja=null;U.open=null;cambia(()=>{const a=ag(f);a.tipo=t;if(CONF(f))a.fijo=1},'Tipo de reunión cambiado')},
  cerrar:cierraHoja,
  elige:v=>{const h=U.hoja;U.hoja=null;cambia(()=>{if(/^me.*p$/.test(h.r)&&leer(ag(h.f),h.r)!==v){poner(ag(h.f),h.r.replace(/p$/,'est'),'');poner(ag(h.f),h.r.replace(/p$/,'rec'),0)}if(h.t==='t')apuntaTema(v);poner(ag(h.f),h.r,h.t==='h'?+v||0:v)},v?'Guardado: '+(h.t==='h'?him(v):h.t==='t'?v:nom(v)):'Se ha dejado sin elegir')},
  nuevaP:()=>{const h=U.hoja,n=h.q.trim(),arch=Object.keys(D.P).find(k=>D.P[k].x&&norm(D.P[k].n)===norm(n)),id=arch||uid();U.hoja=null;cambia(()=>{if(arch)delete D.P[id].x;else D.P[id]={n,c:'',r:ROLES.some(r=>r[0]===h.r)?[h.r]:[]};if(/^me/.test(h.r)){poner(ag(h.f),h.r.replace(/p$/,'est'),'');poner(ag(h.f),h.r.replace(/p$/,'rec'),0)}poner(ag(h.f),h.r,id)},(arch?'Guardado y recuperado del archivo: ':'Guardado y añadido a Personas: ')+n)},
