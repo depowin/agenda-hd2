@@ -464,9 +464,10 @@ function hazPdf(J,f){const S=papel(f);let d;for(let k=1.12;k>=.4;k-=.04){d=new J
    for(const[l,w,q]of L){const h1=pon(l,x,v-x-3,11);let h2=0;if(w)h2=pon(w,v,an,11.5,1);else{d.setDrawColor(150);d.line(v,y+.6,v+70,y+.6);h2=5*k}y+=Math.max(q?0:h1,h2);if(q)y+=pon(q,v,an,10.5);y+=1.3*k}}
   if(y<=287)break}return d}
 const limp=t=>String(t).replace(/\*/g,'');
-function invita(f,i){const a=ag(f),m=a.me[i],min=minutos(a);
- return 'Hola, '+nom(m.p).split(' ')[0]+' 👋\n\n*Invitación a discursar*\nAl obispado le gustaría contar contigo en la reunión sacramental.\n\n📅 *Domingo '+fch(f)+'*'+(HORA.hora?'\n🕚 '+HORA.hora:'')+'\n📍 Barrio Heidelberg 2\n\n🗣️ *Tema:* '+limp(m.tema||'libre')+'\n⏱️ *Duración:* unos '+min+' minutos\n\n¿Puedes confirmarnos?\n✅ Sí, cuenta conmigo\n❌ Esta vez no puedo\n\n¡Muchas gracias! 🙏'}
-const recuerda=(f,i)=>{const a=ag(f),m=a.me[i];return 'Hola, '+nom(m.p).split(' ')[0]+' 👋\n\n*Recordatorio de tu discurso*\n\n📅 *Domingo '+fch(f)+'*'+(HORA.hora?'\n🕚 '+HORA.hora:'')+'\n📍 Barrio Heidelberg 2\n\n🗣️ *Tema:* '+limp(m.tema||'libre')+'\n⏱️ *Duración:* unos '+minutos(a)+' minutos\n\nSi te surge algún imprevisto, avísanos.\n¡Muchas gracias por prepararlo! 🙏'};
+const diaEntero=f=>'Domingo '+fch(f)+' de '+dia(f).getFullYear();
+const datosDisc=(f,m)=>'📅 *'+diaEntero(f)+'*\n🗣️ *Tema:* '+limp(m.tema||'libre')+'\n⏱️ *Duración:* unos '+minutos(ag(f))+' minutos';
+const invita=(f,i)=>{const m=ag(f).me[i];return 'Hola, '+nom(m.p).split(' ')[0]+' 👋\n\n*Invitación a discursar*\nAl obispado le gustaría contar contigo en la reunión sacramental.\n\n'+datosDisc(f,m)+'\n\n¿Podrías confirmarnos?\n¡Muchas gracias! 🙏'};
+const recuerda=(f,i)=>{const m=ag(f).me[i];return 'Hola, '+nom(m.p).split(' ')[0]+' 👋\n\n*Recordatorio de tu discurso*\n\n'+datosDisc(f,m)+'\n\nSi te surge algún imprevisto, avísanos.\n¡Muchas gracias por prepararlo! 🙏'};
 const texto=f=>{const a=ag(f),n=x=>x||'(por elegir)',L=['*Reunión sacramental*','📅 Domingo '+fch(f),'','👋 Preside: '+n(nom(a.preside)),'Dirige: '+n(nom(a.dirige))];
  if(a.piano)L.push('Piano: '+nom(a.piano));if(a.musica)L.push('Dirige la música: '+nom(a.musica));L.push('','🎵 Himno de apertura: '+n(him(a.h1)),'🙏 Primera oración: '+n(nom(a.o1)));
  if(a.an.some(lleno))L.push('','🗓️ *Anuncios*',...a.an.filter(lleno).map(x=>x.e+' *'+limp(x.t)+'*'+[x.c,x.l].filter(Boolean).map(y=>'\n   '+y).join('')+(x.d?'\n   '+x.d:'')));if(a.re.length)L.push('','✋ *Relevos y sostenimientos*',...a.re.map(x=>'- '+x.t+': '+n(nom(x.p))+(x.l?', '+x.l:'')));if(a.ot)L.push('','📌 '+a.ot);
