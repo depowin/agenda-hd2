@@ -4,6 +4,10 @@
  * en las pestañas "app_agendas", "app_personas" y "app_config" (una fila por documento).
  * Las pestañas de AppSheet no se tocan.
  * No edites esas pestañas a mano: usa la aplicación.
+ * Quién puede entrar se decide en la pestaña "app_acceso" (un correo por fila); esa sí se edita a mano.
+ *
+ * La línea siguiente limita el permiso del script a esta hoja:
+ * @OnlyCurrentDoc
  */
 
 // ID de cliente de Google (Google Cloud → Clientes). Necesario para la app instalable.
@@ -63,21 +67,46 @@ function usuario_() {
   try { return Session.getActiveUser().getEmail() || ''; } catch (e) { return ''; }
 }
 
-/* ---------- Acceso: solo quien tenga la hoja compartida como editor ---------- */
-function editores_() {
-  var c = CacheService.getScriptCache(), v = c.get('editores');
+/* ---------- Acceso: solo los correos de la pestaña "app_acceso" ----------
+   No hace falta (ni conviene) compartir la hoja con quien usa la aplicación.
+   Si la pestaña aún no existe, entran los editores de la hoja, como antes. */
+var ACCESO = PREFIJO + 'acceso';
+function conAcceso_() {
+  var c = CacheService.getScriptCache(), v = c.get('acceso');
   if (v) return JSON.parse(v);
-  var ss = SpreadsheetApp.getActive();
-  var l = ss.getEditors().map(function (u) { return u.getEmail().toLowerCase(); });
-  try { l.push(ss.getOwner().getEmail().toLowerCase()); } catch (e) {}
-  c.put('editores', JSON.stringify(l), 600);
+  var sh = SpreadsheetApp.getActive().getSheetByName(ACCESO), l;
+  if (!sh) l = editores_();
+  else {
+    var n = sh.getLastRow();
+    l = n < 2 ? [] : sh.getRange(2, 1, n - 1, 1).getValues()
+      .map(function (r) { return String(r[0]).trim().toLowerCase(); }).filter(String);
+  }
+  c.put('acceso', JSON.stringify(l), 60); // un cambio en la lista tarda como mucho un minuto
   return l;
 }
+function editores_() {
+  var ss = SpreadsheetApp.getActive();
+  var l = ss.getEditors().map(function (u) { return u.getEmail().toLowerCase(); });
+  var d = ss.getOwner(); // null en unidades compartidas
+  if (d) l.push(d.getEmail().toLowerCase());
+  return l.filter(function (x, i) { return x && l.indexOf(x) === i; });
+}
+/** Crea la pestaña de acceso con quienes hoy son editores, para que nadie se quede fuera. */
+function prepararAcceso_() {
+  var ss = SpreadsheetApp.getActive();
+  if (ss.getSheetByName(ACCESO)) return;
+  var filas = [['correo', 'nombre (opcional)']].concat(editores_().map(function (e) { return [e, '']; }));
+  var sh = ss.insertSheet(ACCESO);
+  sh.getRange('A:B').setNumberFormat('@');
+  sh.getRange(1, 1, filas.length, 2).setValues(filas);
+  sh.getRange(1, 1, 1, 2).setFontWeight('bold');
+  sh.setFrozenRows(1);
+}
 function permitido_(email) {
-  return !!email && editores_().indexOf(String(email).toLowerCase()) >= 0;
+  return !!email && conAcceso_().indexOf(String(email).trim().toLowerCase()) >= 0;
 }
 function exigirHtml_() {
-  if (!permitido_(usuario_())) throw new Error('Sin permiso: pide que te compartan la hoja.');
+  if (!permitido_(usuario_())) throw new Error('Sin permiso: pide que añadan tu correo a la lista de acceso.');
 }
 
 /** Llamadas desde la página de Apps Script (google.script.run). */
@@ -205,8 +234,10 @@ function sincronizar_(ops, quien) {
   return cargar_();
 }
 
-/** Si Google no vuelve a pedir permisos (p. ej. "no tienes permiso para llamar a UrlFetchApp"), ejecuta esta función desde el editor. */
+/** Ejecuta esta función desde el editor después de pegar código nuevo: pide los permisos y crea la lista de acceso. */
 function autorizar() {
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true });
+  preparar();
+  prepararAcceso_();
 }
