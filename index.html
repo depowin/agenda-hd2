@@ -127,7 +127,7 @@ const API=!!(CFG&&CFG.api)&&!(window.google&&google.script&&google.script.run);
 const DIAS_COPIA=30;
 let bloqueado=false; // al cerrar sesión, nada vuelve a guardarse hasta recargar
 function borrarDatosLocales(todo,conCola=true){if(todo)bloqueado=true;
- ['hd2-cache','hd2-fecha','hd2-pulpito',...(conCola?['hd2-cola','hd2-cache-de','hd2-visto']:[]),...(todo?['hd2-token','hd2-tab']:[])].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}})}
+ ['hd2-cache','hd2-fecha','hd2-pulpito','hd2-pase',...(conCola?['hd2-cola','hd2-cache-de','hd2-visto']:[]),...(todo?['hd2-token','hd2-tab']:[])].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}})}
 const Auth=(()=>{if(!API)return null;
  let tok=null;try{tok=JSON.parse(localStorage.getItem('hd2-token'))}catch(e){}
  const jwt=t=>{try{return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){return{}}};
@@ -135,7 +135,14 @@ const Auth=(()=>{if(!API)return null;
  // Tras cerrar sesión, Google no vuelve a entrar solo: hay que pulsar el botón.
  const salio=()=>{try{return!!localStorage.getItem('hd2-salio')}catch(e){return false}};
  const valido=()=>tok&&tok.exp*1000>Date.now()+60000;
- const guardar=cred=>{try{localStorage.removeItem('hd2-salio')}catch(e){}const p=jwt(cred);tok={t:cred,exp:p.exp,email:p.email,nombre:p.name};try{localStorage.setItem('hd2-token',JSON.stringify(tok))}catch(e){}cerrar();espera.splice(0).forEach(f=>f(tok.t));dispatchEvent(new Event('hd2-login'))};
+ /* Pase de los domingos: lo da Apps Script al entrar con Google y solo lo acepta los domingos de 10:00 a 12:30 (hora de Heidelberg).
+    Quien decide es el servidor, que mira la lista de acceso en cada petición; aquí solo se elige cuándo enviarlo. */
+ const LPA='hd2-pase',enFranja=()=>{try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value])),t=p.hour+':'+p.minute;return p.weekday==='Sun'&&t>='10:00'&&t<'12:30'}catch(e){return false}};
+ let pase='',sinPase=0;try{pase=localStorage.getItem(LPA)||''}catch(e){}
+ const deQuien=p=>{try{return JSON.parse(atob(p.split('.')[0].replace(/-/g,'+').replace(/_/g,'/'))).e||''}catch(e){return''}};
+ const conPase=()=>!!pase&&enFranja()&&Date.now()-sinPase>120000;
+ const ponPase=p=>{if(bloqueado||p===pase)return;pase=p;try{p?localStorage.setItem(LPA,p):localStorage.removeItem(LPA)}catch(e){}};
+ const guardar=cred=>{try{localStorage.removeItem('hd2-salio')}catch(e){}const p=jwt(cred);tok={t:cred,exp:p.exp,email:p.email,nombre:p.name};if(pase&&deQuien(pase).toLowerCase()!==String(p.email).toLowerCase())ponPase('');try{localStorage.setItem('hd2-token',JSON.stringify(tok))}catch(e){}cerrar();espera.splice(0).forEach(f=>f(tok.t));dispatchEvent(new Event('hd2-login'))};
  const gis=()=>new Promise(res=>{if(window.google?.accounts?.id)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>res();s.onerror=()=>res();document.head.appendChild(s)});
  const init=async()=>{await gis();if(!window.google?.accounts?.id||iniciado)return;iniciado=true;
   google.accounts.id.initialize({client_id:CFG.clientId,callback:r=>guardar(r.credential),auto_select:!salio(),use_fedcm_for_prompt:true,cancel_on_tap_outside:false})};
@@ -151,21 +158,23 @@ const Auth=(()=>{if(!API)return null;
  const cerrar=()=>{const o=document.getElementById('login');if(o)o.hidden=true};
  const silencioso=async()=>{if(salio())return;await init();if(window.google?.accounts?.id)google.accounts.id.prompt()};
  return{
-  token:()=>new Promise(res=>{if(valido())return res(tok.t);espera.push(res);silencioso()}),
-  hay:valido,email:()=>tok?.email||'',abrir,cerrar,
+  // Lo que identifica a la persona en cada petición: la sesión de Google o, si ha caducado un domingo por la mañana, el pase.
+  cred:()=>new Promise(res=>{if(valido())return res({token:tok.t});if(conPase())return res({pase});espera.push(t=>res({token:t}));silencioso()}),
+  hay:()=>valido()||conPase(),conPase,ponPase,paseMal:()=>{sinPase=Date.now()},email:()=>tok?.email||deQuien(pase),abrir,cerrar,
   // Borra todo lo de este dispositivo y recarga, para que no quede nada en memoria ni una respuesta a medias.
-  salir:()=>{tok=null;borrarDatosLocales(true);try{localStorage.setItem('hd2-salio','1')}catch(e){}if(window.google?.accounts?.id)google.accounts.id.disableAutoSelect();location.reload()},
+  salir:()=>{tok=null;pase='';borrarDatosLocales(true);try{localStorage.setItem('hd2-salio','1')}catch(e){}if(window.google?.accounts?.id)google.accounts.id.disableAutoSelect();location.reload()},
   caducado:()=>{tok=null;try{localStorage.removeItem('hd2-token')}catch(e){}}}})();
 function llamar(accion,ops,rev){
  if(!API)return new Promise((ok,ko)=>{const r=google.script.run.withSuccessHandler(ok).withFailureHandler(e=>ko({code:/permiso/i.test(String(e?.message||e))?'permiso':'red',e}));accion==='sincronizar'?r.sincronizar(ops):r.cargar(rev||'')});
  return(async()=>{
   const conTiempo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko({code:'sesion'}),ms))]);
-  const t=await conTiempo(Auth.token(),Auth.hay()?1000:8000).catch(e=>{throw e});
+  const c=await conTiempo(Auth.cred(),Auth.hay()?1000:8000).catch(e=>{throw e});
   let r,txt='';const corta=new AbortController(),reloj=setTimeout(()=>corta.abort(),45000); // una wifi colgada no deja la app esperando siempre
-  try{const res=await fetch(CFG.api,{method:'POST',signal:corta.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:t,accion,ops,rev})});txt=await res.text()}catch(e){throw{code:'red',msg:navigator.onLine?'No se pudo contactar con Apps Script. Revisa que la implementación tenga acceso "Cualquier usuario".':'Sin conexión a internet.'}}finally{clearTimeout(reloj)}
+  try{const res=await fetch(CFG.api,{method:'POST',signal:corta.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...c,accion,ops,rev})});txt=await res.text()}catch(e){throw{code:'red',msg:navigator.onLine?'No se pudo contactar con Apps Script. Revisa que la implementación tenga acceso "Cualquier usuario".':'Sin conexión a internet.'}}finally{clearTimeout(reloj)}
   try{r=JSON.parse(txt)}catch(e){throw{code:'red',msg:'Apps Script no respondió con datos (¿acceso "Cualquier usuario" y "Ejecutar como: Yo"?). Respuesta: '+txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,120)}}
-  if(r.error==='sesion'){Auth.caducado();throw{code:'sesion'}}
+  if(r.error==='sesion'){c.pase?Auth.paseMal():Auth.caducado();throw{code:'sesion'}}
   if(r.error==='permiso')throw{code:'permiso',email:r.email};
+  if(r.pase)Auth.ponPase(r.pase);
   if(r.error)throw{code:'red',msg:'Error en Apps Script: '+(r.detalle||r.error)};
   return r})()}
 function enReunion(){const r=HORA;if(!r.hora)return false;const n=new Date();
@@ -226,7 +235,7 @@ function gasDB(){
  if(API)addEventListener('hd2-login',()=>{error='';if(ajena()&&Object.keys(store).length){store={};emit()}sync()});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync(true)});
  addEventListener('online',()=>sync());
- setInterval(()=>{if(document.visibilityState==='visible'&&!cola.length&&!enviando&&(enReunion()||!ultima||Date.now()-ultima>=58000))sync(true)},10000);
+ setInterval(()=>{if(document.visibilityState==='visible'&&(!cola.length||error==='sesion'&&Auth?.conPase())&&!enviando&&(enReunion()||!ultima||Date.now()-ultima>=58000))sync(true)},10000);
  setTimeout(()=>{pintar();if(API&&!Auth.hay()&&!Object.keys(store).length)Auth.abrir();sync()},0);
  return db}
 
