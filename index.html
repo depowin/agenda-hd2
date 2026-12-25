@@ -18,7 +18,7 @@
 <title>Agenda sacramental HD2</title>
 <meta name="description" content="Aplicación para preparar y dirigir la reunión sacramental de un barrio.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&display=swap">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1a2a);--ink:light-dark(#12304f,#e8f1fa);--mute:light-dark(#4f6982,#a4bbd1);--blue:light-dark(#1769c2,#8cc3f8);--onblue:light-dark(#fff,#0c1a2a);--sky:light-dark(#dcecfb,#1c3650);--skyink:light-dark(#0f4f96,#bfe0ff);--soft:light-dark(#f1f7fd,#13263a);--wheat:light-dark(#fbf1de,#33291a);--gap:light-dark(#fff2c4,#453a16);--gapink:light-dark(#5f4900,#ffe49a);--line:light-dark(#d5e2ee,#28425c);--field:light-dark(#fff,#0c1a2a);--edge:light-dark(#7b98b3,#5d7d9b);--red:light-dark(#a32a1c,#ffab9f);--green:#1d7446}
 *{box-sizing:border-box;min-width:0}
@@ -84,6 +84,7 @@ main{position:relative}#marco.pager,.pager main{touch-action:pan-y pinch-zoom}ma
 .tm{display:flex;gap:6px;grid-column:1/-1}.tm input{flex:1}.tm .btn{flex:none;width:48px;padding:0}.f1.tmf{display:flex;align-items:center;gap:8px}.f1.tmf label{flex:1}
 .fal{padding:12px 12px 6px}.fal .sun{padding-bottom:6px}.fal .sun .r{margin:0 0 7px}.fal .pills{gap:7px;padding-bottom:7px}.fal .pill{min-height:44px;padding:0 11px;font-size:15px}.pill.az{background:var(--sky);color:var(--skyink)}.pill.ro{background:light-dark(#fbdfda,#54241e);color:var(--red)}
 .pend{background:var(--gap);color:var(--gapink);border-radius:15px;padding:11px 13px 12px;margin:2px 0 8px}.pend .r{margin-top:9px;flex-wrap:wrap}
+.senal{background:var(--gap);color:var(--gapink);white-space:nowrap;padding:0 10px}
 .hojap{background:#fff;color:#111;border:1px solid var(--line);border-radius:4px;padding:18px 16px;margin:14px 0;font-size:12.5px;line-height:1.3;color-scheme:light}.hojap h3{font-size:17px}.hojap h4{font:700 12.5px/1.3 inherit;margin:9px 0 2px;padding-bottom:2px;border-bottom:1px solid #999;font-family:inherit}.hojap div{display:grid;grid-template-columns:7.6em minmax(0,1fr);gap:0 8px;padding:1.5px 0}.hojap b{font-weight:600}.hojap small{display:block;font-size:11.5px}
 .nota{color:var(--mute);font-size:15px;padding:8px 4px;text-align:center}.nota button{text-decoration:underline;min-height:44px;padding:0 6px;color:var(--skyink)}
 @media(prefers-reduced-motion:no-preference){#hoja{animation:sube .2s ease-out}@keyframes sube{from{transform:translateY(40px);opacity:.4}}}
@@ -126,7 +127,7 @@ const API=!!(CFG&&CFG.api)&&!(window.google&&google.script&&google.script.run);
 const DIAS_COPIA=30;
 let bloqueado=false; // al cerrar sesión, nada vuelve a guardarse hasta recargar
 function borrarDatosLocales(todo,conCola=true){if(todo)bloqueado=true;
- ['hd2-cache','hd2-fecha',...(conCola?['hd2-cola','hd2-cache-de','hd2-visto']:[]),...(todo?['hd2-token','hd2-tab']:[])].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}})}
+ ['hd2-cache','hd2-fecha','hd2-pulpito',...(conCola?['hd2-cola','hd2-cache-de','hd2-visto']:[]),...(todo?['hd2-token','hd2-tab']:[])].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}})}
 const Auth=(()=>{if(!API)return null;
  let tok=null;try{tok=JSON.parse(localStorage.getItem('hd2-token'))}catch(e){}
  const jwt=t=>{try{return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){return{}}};
@@ -160,7 +161,8 @@ function llamar(accion,ops,rev){
  return(async()=>{
   const conTiempo=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko({code:'sesion'}),ms))]);
   const t=await conTiempo(Auth.token(),Auth.hay()?1000:8000).catch(e=>{throw e});
-  let r,txt='';try{const res=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:t,accion,ops,rev})});txt=await res.text()}catch(e){throw{code:'red',msg:navigator.onLine?'No se pudo contactar con Apps Script. Revisa que la implementación tenga acceso "Cualquier usuario".':'Sin conexión a internet.'}}
+  let r,txt='';const corta=new AbortController(),reloj=setTimeout(()=>corta.abort(),45000); // una wifi colgada no deja la app esperando siempre
+  try{const res=await fetch(CFG.api,{method:'POST',signal:corta.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:t,accion,ops,rev})});txt=await res.text()}catch(e){throw{code:'red',msg:navigator.onLine?'No se pudo contactar con Apps Script. Revisa que la implementación tenga acceso "Cualquier usuario".':'Sin conexión a internet.'}}finally{clearTimeout(reloj)}
   try{r=JSON.parse(txt)}catch(e){throw{code:'red',msg:'Apps Script no respondió con datos (¿acceso "Cualquier usuario" y "Ejecutar como: Yo"?). Respuesta: '+txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,120)}}
   if(r.error==='sesion'){Auth.caducado();throw{code:'sesion'}}
   if(r.error==='permiso')throw{code:'permiso',email:r.email};
@@ -172,40 +174,54 @@ function enReunion(){const r=HORA;if(!r.hora)return false;const n=new Date();
 function gasDB(){
  const LS='hd2-cache',LQ='hd2-cola';const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
  const wr=(k,v)=>{if(bloqueado)return;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
- let rev='',silencio=false,de=rd('hd2-cache-de',''),ultErr='',store=rd(LS,{}),cola=rd(LQ,[]),subs=[],enviando=false,timer=null,ok=false,error='',ultima=null;
+ let rev='',serv='{}',silencio=false,de=rd('hd2-cache-de',''),ultErr='',store=rd(LS,{}),cola=rd(LQ,[]),subs=[],enviando=false,timer=null,ok=false,error='',ultima=null;
  // Una copia que lleva mucho sin confirmarse con la hoja se borra (no si quedan cambios sin enviar).
  if(API&&Object.keys(store).length){const v=rd('hd2-visto',0);if(!v)wr('hd2-visto',Date.now());else if(Date.now()-v>DIAS_COPIA*864e5&&!cola.length){borrarDatosLocales(false);store={};de=''}}
  const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
- const aplicar=(st,o)=>{if(o.op==='delete')delete st[o.path];else if(o.op==='update'){if(st[o.path])Object.assign(st[o.path],clone(o.data))}else st[o.path]=clone(o.data)};
+ // Aplica un cambio sobre st y devuelve lo que hay que enviar. Con o.base (cómo estaba al empezar a editar) se mezcla con lo que haya cambiado otra persona.
+ const aplicar=(st,o)=>{const p=o.path,hay=st[p],op=(op,data)=>({op,path:p,data:clone(data)});
+  if(o.op==='delete'){delete st[p];return{op:'delete',path:p}}
+  if(hay&&o.base){const d=mezcla(p,o.base,clone(o.data),hay);Object.assign(hay,d);return op('update',d)}
+  if(o.op==='update'){if(hay)Object.assign(hay,clone(o.data))}else st[p]=clone(o.data);
+  return op(o.op,o.data)};
+ // Los cambios que tocan una lista entera (discursos, anuncios, relevos…) se mezclan antes con lo último de la hoja.
+ const conLista=o=>o.base&&(o.op==='set'||Object.values(o.base).some(v=>v&&typeof v==='object'));
  const emit=()=>subs.forEach(f=>f());
  // El botón se dibuja con cada pantalla: aquí se decide qué dice.
  const estado=()=>{const n=cola.length,giro='<svg class="spin" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
   const[i,t]=enviando&&!silencio?[giro,'Guardando']:error==='sesion'?['🔑'+(n?' '+n:''),'Entrar']:error==='permiso'?['⛔','Sin acceso']:error?['⚠️'+(n?' '+n:''),'Reintentar']:n?['⟳ '+n,'Sincronizar']:ok?['✓','Al día']:['⟳','Sincronizar'];
-  return{html:'<span>'+i+'</span><span class="sy">'+t+'</span>',txt:(error==='red'?'Sin conexión. ':'')+(n?n+(n===1?' cambio':' cambios')+' sin enviar. ':'')+t+(ultima?'. Última vez a las '+ultima.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):''),mal:n>0||!!error}};
- const pintar=()=>{const e=estado();document.querySelectorAll('.sync').forEach(b=>{b.innerHTML=e.html;b.classList.toggle('mal',e.mal);b.setAttribute('aria-label',e.txt);b.title=e.txt})};
- const sync=(callado)=>new Promise(res=>{if(enviando){res();return}enviando=true;silencio=!!callado&&!cola.length;if(!silencio)pintar();
+  return{html:'<span>'+i+'</span><span class="sy">'+t+'</span>',txt:(error==='red'?'Sin conexión. ':'')+(n?n+(n===1?' cambio':' cambios')+' sin enviar. ':'')+t+(ultima?'. Última vez a las '+ultima.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):''),mal:n>0||!!error,
+   senal:error==='sesion'?'🔑 Entrar':error==='red'?'⚠️ Sin conexión':''}};
+ const pintar=()=>{const e=estado();document.querySelectorAll('.sync').forEach(b=>{b.innerHTML=e.html;b.classList.toggle('mal',e.mal);b.setAttribute('aria-label',e.txt);b.title=e.txt});document.querySelectorAll('.senal').forEach(b=>{b.textContent=e.senal;b.hidden=!e.senal})};
+ const sync=(callado,aMano)=>new Promise(res=>{if(enviando){res();return}enviando=true;silencio=!!callado&&!cola.length;if(!silencio)pintar();
   const lote=cola.slice();
-  llamar(lote.length?'sincronizar':'cargar',lote,ok&&!lote.length?rev:'').then(r=>{cola=cola.slice(lote.length);if(r.rev)rev=r.rev;
-    if(!r.sinCambios){const st=r.docs||{};cola.forEach(o=>aplicar(st,o));if(ok&&JSON.stringify(st)===JSON.stringify(store))r.sinCambios=true;else store=st}
+  const envia=async()=>{if(!lote.length)return llamar('cargar',[],ok?rev:'');
+   if(!lote.some(conLista))return llamar('sincronizar',lote.map(({op,path,data})=>({op,path,data})),'');
+   const a=await llamar('cargar',[],rev),st=a.sinCambios?JSON.parse(serv):a.docs||{};
+   return llamar('sincronizar',lote.map(o=>aplicar(st,o)),'')};
+  envia().then(r=>{cola=cola.slice(lote.length);if(r.rev)rev=r.rev;
+    if(!r.sinCambios){const st=r.docs||{};serv=JSON.stringify(st);cola.forEach(o=>aplicar(st,o));if(ok&&JSON.stringify(st)===JSON.stringify(store))r.sinCambios=true;else store=st}
     wr(LS,store);wr(LQ,cola);if(API){de=Auth.email();wr('hd2-cache-de',de);wr('hd2-visto',Date.now());Auth.cerrar()}enviando=false;error='';ok=true;ultima=new Date();pintar();if(!r.sinCambios)emit();if(r.msg)toast(r.msg);if(cola.length)programar(1500);res()})
    .catch(e=>{console.warn(e);enviando=false;error=e?.code||'red';pintar();
     if(error==='permiso'){if(API){olvidar();Auth.abrir('','permiso')}else toast('No tienes permiso para usar la hoja. Pide que añadan tu correo a la lista de acceso.')}
     else if(error==='sesion'){if(!Object.keys(store).length)Auth.abrir()}
-    else{programar(30000);if(e?.msg){ultErr=e.msg;if(API)toast(e.msg)}}
+    else{programar(30000);if(e?.msg)ultErr=e.msg;
+     // Solo se explica si alguien ha pulsado el botón o si no hay nada que enseñar; si no, basta la señal.
+     if(API&&(aMano||!Object.keys(store).length))toast(!navigator.onLine||!e?.msg?'No hay conexión a internet.'+(cola.length?' Tus cambios están guardados en este dispositivo y se enviarán solos.':''):'No se pudo conectar con la hoja de Google.'+(cola.length?' Tus cambios están guardados en este dispositivo y se enviarán solos.':' Prueba otra vez en un momento.')+(/^(Error en )?Apps Script/.test(e.msg)?' '+e.msg:''))}
     if(!ok&&Object.keys(store).length&&error!=='permiso'){ok=true;emit()}res()})});
  // Sin permiso: fuera la copia. Los cambios sin enviar solo se conservan si son de otra cuenta.
  const olvidar=()=>{const mia=!de||de===Auth.email();borrarDatosLocales(false,mia);if(mia){cola=[];de=''}store={};rev='';vacia()};
  const ajena=()=>API&&de&&Auth.email()&&de!==Auth.email();
  if(ajena())store={};
- const programar=ms=>{clearTimeout(timer);timer=setTimeout(sync,ms)};
+ const programar=ms=>{clearTimeout(timer);timer=setTimeout(()=>sync(),ms)};
  const cambio=o=>{aplicar(store,o);cola.push(clone(o));wr(LS,store);wr(LQ,cola);pintar();emit();programar(2500)};
  const db={doc:p=>({path:p,
-   set:async d=>cambio({op:'set',path:p,data:d}),
-   update:async d=>{if(!(p in store))throw{code:'not_found'};cambio({op:'update',path:p,data:d})},
+   set:async(d,base)=>cambio({op:'set',path:p,data:d,...(base?{base}:{})}),
+   update:async(d,base)=>{if(!(p in store))throw{code:'not_found'};cambio({op:'update',path:p,data:d,...(base?{base}:{})})},
    delete:async()=>cambio({op:'delete',path:p})}),
   todo:()=>store,lee:p=>store[p],listo:()=>ok,pendientes:()=>cola.length,estado,oye:f=>{subs.push(f);if(Object.keys(store).length)f()},sync};
- document.addEventListener('click',e=>{if(!e.target.closest('.sync'))return;flushAll();
-  if(API&&(error==='sesion'||error==='permiso'))Auth.abrir('',error==='permiso'?'permiso':'');else sync()});
+ document.addEventListener('click',e=>{if(!e.target.closest('.sync,.senal'))return;flushAll();
+  if(API&&(error==='sesion'||error==='permiso'))Auth.abrir('',error==='permiso'?'permiso':'');else sync(false,true)});
  if(API)addEventListener('storage',e=>{if(e.key==='hd2-salio'&&e.newValue){bloqueado=true;location.reload()}}); // sesión cerrada en otra pestaña
  if(API)addEventListener('hd2-login',()=>{error='';if(ajena()&&Object.keys(store).length){store={};emit()}sync()});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync(true)});
@@ -269,6 +285,27 @@ const entraP=x=>({n:tx(x.nombre),c:tx(x.cargo),r:Array.isArray(x.roles)?x.roles.
 const saleP=p=>({nombre:p.n.trim(),cargo:p.c.trim(),roles:p.r,telefono:tx(p.tel).trim(),archivada:!!p.x});
 const saleH=()=>{const l={},x={};for(const[n,h]of Object.entries(D.H))if(!h.nuevo&&h.t.trim()){l[n]=h.t.trim();if(h.x)x[n]=true}return{lista:l,archivados:x}};
 const saleT=()=>({lista:Object.fromEntries(Object.entries(D.T).filter(([,x])=>x.t.trim()).map(([k,x])=>[k,x.t.trim()]))});
+/* ---------- mezclar cambios de dos personas ----------
+   base: cómo estaba al empezar a editar; m: lo mío; t: lo que hay ahora en la hoja. Lo que solo cambió uno, se respeta. */
+const pelado=v=>Array.isArray(v)?v.map(pelado):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k,x])=>k!=='orden'&&x!=null&&x!==''&&x!==0&&x!==false).sort(([a],[b])=>a<b?-1:1).map(([k,x])=>[k,pelado(x)])):v||'';
+const igual=(a,b)=>JSON.stringify(pelado(a))===JSON.stringify(pelado(b)),esObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+function une(b,m,t){if(igual(m,b))return t;if(igual(t,b)||igual(m,t))return m;
+ if(Array.isArray(m)&&Array.isArray(t))return uneLista(Array.isArray(b)?b:[],m,t);
+ if(esObj(m)&&esObj(t)){b=esObj(b)?b:{};const o={};for(const k of new Set([...Object.keys(t),...Object.keys(m)])){const v=une(b[k],m[k],t[k]);if(v!==undefined)o[k]=v}
+  // El estado va con su persona: si alguien la cambió, no hereda el «Confirmado» de la anterior.
+  if('persona'in o){const q=!igual(m.persona,b.persona)?m:!igual(t.persona,b.persona)?t:null;if(q)for(const k of['estado','recordado','ok'])if(k in o)o[k]=q[k]}
+  return o}
+ return m}
+/* Qué elemento de L es cada uno de base (-1: ya no está) */
+function pareja(base,L){const r=base.map(()=>-1),ya=new Set(),pasa=f=>base.forEach((x,i)=>{if(r[i]>=0)return;const j=L.findIndex((y,j)=>!ya.has(j)&&f(x,y,i,j));if(j>=0){r[i]=j;ya.add(j)}}),clave=x=>x?.persona||x?.t||x?.d||'';
+ pasa((x,y,i,j)=>i===j&&igual(x,y));pasa((x,y)=>igual(x,y));pasa((x,y)=>clave(x)&&clave(x)===clave(y));pasa((x,y,i,j)=>i===j);return r}
+function uneLista(b,m,t){const M=pareja(b,m),T=pareja(b,t),seguido=P=>{const q=P.filter(j=>j>=0);return q.every((j,i)=>!i||q[i-1]<j)},mio=!seguido(M),P=mio?M:T,O=mio?T:M,L=mio?m:t,otra=mio?t:m,sale=[],sobran=[];
+ L.forEach((x,j)=>{const i=P.indexOf(j);if(i<0)return sale.push(x);const k=O[i];if(k<0){if(!igual(x,b[i]))sale.push(x);return} // quitado por el otro: solo se queda si aquí se cambió
+  sale.push(une(b[i],m[M[i]],t[T[i]]))});
+ otra.forEach((x,j)=>{const i=O.indexOf(j);if(i<0?!L.some((y,k)=>P.indexOf(k)<0&&igual(x,y)):P[i]<0&&!igual(x,b[i]))sobran.push(x)});
+ return[...sale,...sobran].map((x,i)=>esObj(x)&&'orden'in x?{...x,orden:i+1}:x)}
+const alUso=(p,doc)=>p.startsWith('agendas/')?saleA(entraA(p.slice(8),doc)):p.startsWith('personas/')?saleP(entraP(doc)):doc;
+function mezcla(p,base,data,hay){const t=alUso(p,hay),o={};for(const k in data)o[k]=une(base[k],data[k],k in t?t[k]:hay[k]);if(Array.isArray(o.avisos))o.anuncios=textoAn(o.avisos);return o}
 const ES_FECHA=/^\d{4}-\d\d-\d\d$/;
 
 /* B: lo último que se sabe de cada documento, campo a campo. R: el documento tal como está en la hoja. */
@@ -279,10 +316,10 @@ const guardar=()=>{clearTimeout(tGuarda);tGuarda=setTimeout(vuelca,600)};
 const flushAll=()=>vuelca(); // antes de sincronizar o de salir
 /* Envía lo que haya cambiado en D y devuelve cómo estaba, para poder deshacerlo. */
 function vuelca(){clearTimeout(tGuarda);if(!listo||volcando)return[];volcando=true;const ops=[];
- const uno=(path,o,base)=>{const h=huella(o),b=B[path]||(B[path]=base||{});let k=Object.keys(h).filter(x=>h[x]!==b[x]);if(!k.length)return;
+ const uno=(path,o,base)=>{const h=huella(o),b=B[path]||(B[path]=base||{}),era=L=>B[path]&&Object.keys(b).length?Object.fromEntries(L.filter(x=>x in b).map(x=>[x,JSON.parse(b[x])])):undefined;let k=Object.keys(h).filter(x=>h[x]!==b[x]);if(!k.length)return;
    JUNTOS.forEach(J=>{if(J.some(x=>k.includes(x)))k=[...new Set([...k,...J.filter(x=>x in o)])]});const doc=db.lee(path),visto=!doc||R[path]===JSON.stringify(doc);
-   if(doc){ops.push({path,antes:Object.fromEntries(k.map(x=>[x,doc[x]??null]))});db.doc(path).update(Object.fromEntries(k.map(x=>[x,o[x]])))}
-   else{ops.push({path,antes:null});db.doc(path).set(path.startsWith('agendas/')?{fecha:path.slice(8),...o,finalizada:false}:o)}
+   if(doc){const d=Object.fromEntries(k.map(x=>[x,o[x]]));ops.push({path,antes:Object.fromEntries(k.map(x=>[x,doc[x]??null])),luego:JSON.parse(JSON.stringify(d))});db.doc(path).update(d,era(k))}
+   else{ops.push({path,antes:null});db.doc(path).set(path.startsWith('agendas/')?{fecha:path.slice(8),...o,finalizada:false}:o,era(Object.keys(o)))}
    B[path]=h;if(visto)R[path]=JSON.stringify(db.lee(path))}, // si había algo de otra persona sin mostrar, recibe() lo carga
   fuera=(path)=>{if(path in R){ops.push({path,antes:JSON.parse(R[path]),entero:1});db.doc(path).delete()}delete R[path];delete B[path]};
  try{for(const f in D.A)uno('agendas/'+f,saleA(D.A[f]),(f in D.A)&&!B['agendas/'+f]?huella(saleA(nueva(f))):null);
@@ -306,7 +343,7 @@ function recibe(){if(volcando)return;const primera=!listo;if(!primera)vuelca();c
  if(primera&&!db.listo()&&!Object.keys(st).length)return;
  for(const p in st){const j=JSON.stringify(st[p]);if(R[p]===j)continue;hay=true;if(p==='agendas/'+U.f)estaF=true;R[p]=j;carga(p,st[p])}
  for(const p of Object.keys(R))if(!(p in st)){hay=true;delete R[p];delete B[p];const id=p.slice(p.indexOf('/')+1);if(p.startsWith('agendas/'))delete D.A[id];else if(p.startsWith('personas/'))delete D.P[id];else if(id==='himnos')D.H={};else if(id==='reunion')HORA=HORA_DEF}
- listo=true;if(hay)temasDeDiscursos();if(primera)pinta();else if(hay){repinta();if(U.pul&&estaF)toast('Agenda actualizada')}}
+ listo=true;if(hay)temasDeDiscursos();if(primera){vuelvePul();pinta()}else if(hay){repinta();if(U.pul&&estaF)toast('Agenda actualizada')}}
 function alDia(){if(!rezagadas.size||U.open||U.hoja)return;vuelca();const L=[...rezagadas];rezagadas.clear();L.forEach(f=>{const d=db.lee('agendas/'+f);if(d)carga('agendas/'+f,d)})}
 /* Repinta cuando no estorba: sin un campo activo, una hoja abierta ni un dedo arrastrando. */
 let tPinta=0;function repinta(){clearTimeout(tPinta);if(gesto||viaje||U.hoja||U.sw||U.ed||document.activeElement?.matches('#app input,#app textarea')){tPinta=setTimeout(repinta,700);return}pinta()}
@@ -496,11 +533,16 @@ function pasos(){const a=ag(U.f),L=[],corte=()=>{L[L.length-1].fin=1},por=(t,r)=
  if(DISC(a.tipo));else if(a.tipo==='Ayuno y testimonio')p('Testimonios','💬 Testimonios','<p>Quien dirige comparte un testimonio breve e invita a los miembros a expresar el suyo.</p>'+(a.te?'<p>'+esc(a.te)+'</p>':''));else p('Primaria','🧒 Presentación de la Primaria','<p>'+esc(a.te||'Los niños de la Primaria presentan su programa.')+'</p>');
  H('Despedida','Himno final','h3',a.h3);O('Despedida','Última oración','o2');return L}
 let bloqueoPantalla=null;
+const despierta=async()=>{try{const b=await navigator.wakeLock.request('screen');if(!U.pul)return b.release();bloqueoPantalla?.release();bloqueoPantalla=b}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(U.pul&&document.visibilityState==='visible')despierta()}); // al ir a otra app, el móvil quita el bloqueo
+/* Si el móvil recarga la app durante la reunión, vuelve al mismo punto del Púlpito (hasta hora y media después). */
+const LP='hd2-pulpito',apuntaPul=()=>{try{localStorage.setItem(LP,JSON.stringify({f:U.f,paso:U.paso,t:Date.now()}))}catch(e){}},olvidaPul=()=>{try{localStorage.removeItem(LP)}catch(e){}};
+function vuelvePul(){let x=null;try{x=JSON.parse(localStorage.getItem(LP))}catch(e){}if(!x)return;if(!ES_FECHA.test(x.f)||!(Date.now()-x.t<54e5)||SIN(ag(x.f).tipo))return olvidaPul();U.f=x.f;U.pul=true;U.paso=nu(x.paso);despierta()}
 function pulpito(){const o=$('#pul');o.hidden=!U.pul;document.body.style.overflow=U.pul||U.hoja?'hidden':'';if(!U.pul){o.innerHTML='';return}
  const L=grupos(),y=o.querySelector('.cu')?.scrollTop,a=ag(U.f);U.paso=Math.max(0,Math.min(U.paso,L.length-1));o.style.setProperty('--z',U.z);
- o.innerHTML='<div class="cab r"><span class="g"></span>'+bTema()+'<button class="btn s" aria-label="Letra más pequeña" '+accion('letra',-.1)+'>A−</button><button class="btn s" aria-label="Letra más grande" '+accion('letra',.1)+'>A+</button></div><div class="cu"><div><div class="tit"><h1>Domingo '+fch(U.f)+'</h1><span class="m">Barrio Heidelberg 2'+(a.tipo==='Normal'?'':', '+esc(a.tipo.toLowerCase()))+'</span></div>'+L.map((g,i)=>'<section class="paso" '+accion('irPaso',i)+'>'+g.map(x=>'<h2>'+x.t+'</h2><div class="cx">'+x.h+'</div>').join('')+'</section>').join('')+'</div></div><div class="pie"><div><button class="btn" '+accion('salir')+'>Salir</button><button class="btn" id="pant" '+accion('paso',-1)+'>‹ Anterior</button><button class="btn p sig" id="psig" '+accion('paso',1)+'>Siguiente ›</button></div></div>';
+ o.innerHTML='<div class="cab r"><div class="g"><button class="btn s senal"'+(db.estado().senal?'':' hidden')+'>'+db.estado().senal+'</button></div>'+bTema()+'<button class="btn s" aria-label="Letra más pequeña" '+accion('letra',-.1)+'>A−</button><button class="btn s" aria-label="Letra más grande" '+accion('letra',.1)+'>A+</button></div><div class="cu"><div><div class="tit"><h1>Domingo '+fch(U.f)+'</h1><span class="m">Barrio Heidelberg 2'+(a.tipo==='Normal'?'':', '+esc(a.tipo.toLowerCase()))+'</span></div>'+L.map((g,i)=>'<section class="paso" '+accion('irPaso',i)+'>'+g.map(x=>'<h2>'+x.t+'</h2><div class="cx">'+x.h+'</div>').join('')+'</section>').join('')+'</div></div><div class="pie"><div><button class="btn" '+accion('salir')+'>Salir</button><button class="btn" id="pant" '+accion('paso',-1)+'>‹ Anterior</button><button class="btn p sig" id="psig" '+accion('paso',1)+'>Siguiente ›</button></div></div>';
  marca();if(y==null)centra(false);else o.querySelector('.cu').scrollTop=y}
-function marca(){const P=[...document.querySelectorAll('.paso')];P.forEach((s,i)=>{s.classList.toggle('ya',i===U.paso);s.classList.toggle('hecho',i<U.paso)});$('#pant').disabled=!U.paso;$('#psig').textContent=U.paso===P.length-1?'Terminar':'Siguiente ›'}
+function marca(){apuntaPul();const P=[...document.querySelectorAll('.paso')];P.forEach((s,i)=>{s.classList.toggle('ya',i===U.paso);s.classList.toggle('hecho',i<U.paso)});$('#pant').disabled=!U.paso;$('#psig').textContent=U.paso===P.length-1?'Terminar':'Siguiente ›'}
 function centra(anim){const w=$('#pul .cu'),e=document.querySelectorAll('.paso')[U.paso];if(!e)return;const t=e.getBoundingClientRect().top-w.getBoundingClientRect().top+w.scrollTop;w.scrollTo({top:U.paso?Math.max(0,e.offsetHeight>w.clientHeight-40?t-10:t-Math.max(12,(w.clientHeight-e.offsetHeight)/3)):0,behavior:anim&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'auto'})}
 
 /* ---------- pasar de un domingo a otro ----------
@@ -569,9 +611,9 @@ const X={
  hora:()=>{U.hoja={t:'hora',f:U.f};hoja()},
  ponHora:()=>{const d={hora:$('#rhora').value,duracion:+$('#rdur').value};U.hoja=null;db.doc('config/reunion').set(d);pinta();toast(d.hora?'Horario guardado':'Horario quitado')},
  cerrarSesion:()=>{vuelca();const n=db.pendientes();if(confirm((n?'⚠️ Hay cambios sin enviar ('+n+') y se perderán. ':'')+'¿Cerrar sesión y borrar los datos de este dispositivo? Lo que ya está en la hoja no se borra.'))Auth.salir()},
- deshacer:()=>{const o=prev;prev=null;if(!o)return;vuelca();U.open=U.hoja=null;volcando=true;try{o.reverse().forEach(({path,antes,entero})=>{const d=db.doc(path),hay=!!db.lee(path);if(!antes){if(hay)d.delete()}else if(entero)d.set(antes);else if(hay)d.update(antes)})}finally{volcando=false}recibe();pinta();toast('Cambio deshecho')},
- pulpito:async()=>{limpia();callar();U.pul=true;U.paso=0;U.av={};U.open=null;pinta();try{bloqueoPantalla=await navigator.wakeLock.request('screen')}catch(e){}},
- salir:()=>{U.pul=false;pinta();try{bloqueoPantalla?.release()}catch(e){}bloqueoPantalla=null},paso:n=>{const m=document.querySelectorAll('.paso').length,sin=n>0?[...document.querySelectorAll('.paso.ya .chq[aria-pressed=false]')]:[];if(sin.length&&!U.av[U.paso]){U.av[U.paso]=1;sin[0].scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return toast(sin.length===1?'Queda uno sin marcar. Toca otra vez para seguir.':'Quedan '+sin.length+' sin marcar. Toca otra vez para seguir.')}callar();if(U.paso+ +n>=m)return X.terminar();U.paso=Math.max(0,U.paso+ +n);marca();centra(true)},irPaso:i=>{if(U.paso===+i)return;U.paso=+i;marca();centra(true)},letra:d=>{U.z=Math.min(2,Math.max(.8,U.z+ +d));$('#pul').style.setProperty('--z',U.z);try{localStorage.setItem('hd2-zoom',U.z)}catch(e){}},
+ deshacer:()=>{const o=prev;prev=null;if(!o)return;vuelca();U.open=U.hoja=null;volcando=true;try{o.reverse().forEach(({path,antes,luego,entero})=>{const d=db.doc(path),hay=!!db.lee(path);if(!antes){if(hay)d.delete()}else if(entero)d.set(antes);else if(hay)d.update(antes,luego)})}finally{volcando=false}recibe();pinta();toast('Cambio deshecho')},
+ pulpito:async()=>{limpia();callar();U.pul=true;U.paso=0;U.av={};U.open=null;pinta();despierta()},
+ salir:()=>{U.pul=false;olvidaPul();pinta();try{bloqueoPantalla?.release()}catch(e){}bloqueoPantalla=null},paso:n=>{const m=document.querySelectorAll('.paso').length,sin=n>0?[...document.querySelectorAll('.paso.ya .chq[aria-pressed=false]')]:[];if(sin.length&&!U.av[U.paso]){U.av[U.paso]=1;sin[0].scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return toast(sin.length===1?'Queda uno sin marcar. Toca otra vez para seguir.':'Quedan '+sin.length+' sin marcar. Toca otra vez para seguir.')}callar();if(U.paso+ +n>=m)return X.terminar();U.paso=Math.max(0,U.paso+ +n);marca();centra(true)},irPaso:i=>{if(U.paso===+i)return;U.paso=+i;marca();centra(true)},letra:d=>{U.z=Math.min(2,Math.max(.8,U.z+ +d));$('#pul').style.setProperty('--z',U.z);try{localStorage.setItem('hd2-zoom',U.z)}catch(e){}},
  finEd:()=>{cierraEd();vuelca();pinta()},
  rol:(id,k)=>cambia(()=>{const r=D.P[id].r;r.includes(k)?r.splice(r.indexOf(k),1):r.push(k)}),
  nuevo:()=>{cierraEd();if(U.v==='personas'){const id=uid();D.P[id]={n:'',c:'',r:[]};U.ed=id}else{D.H[0]={t:'',nuevo:1,num:''};U.ed='0'}U.q='';pinta();$('#abierto input')?.focus();verAbierto()},
