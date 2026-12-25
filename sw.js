@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que abra al instante y sin conexión.
 // Los datos no pasan por aquí: van a la hoja de Google y se guardan aparte.
-const CACHE = 'agenda-hd2-v4';
+const CACHE = 'agenda-hd2-v5';
 const SHELL = ['./', 'index.html', 'config.js', 'jspdf.umd.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -11,9 +11,23 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const propio = u.origin === location.origin, fuentes = /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   if (!propio && !fuentes) return; // Google (inicio de sesión, Apps Script): siempre a la red
-  // Primero la red (para recibir versiones nuevas); si no hay conexión, lo guardado.
-  e.respondWith(fetch(e.request).then(r => {
-    if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); }
+  // Primero la red (para recibir versiones nuevas). Si falla o tarda demasiado, lo guardado.
+  const red = fetch(e.request).then(async r => {
+    if (r.ok) { const cp = r.clone(); await caches.open(CACHE).then(c => c.put(e.request, cp)).catch(() => {}); }
     return r;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
+  });
+  e.waitUntil(red.catch(() => {}));
+  e.respondWith(responde(e.request, red, fuentes));
 });
+// Con una wifi que no contesta se espera una vez; durante un rato, lo demás sale directamente de lo guardado.
+const ESPERA = 2500, RATO = 20000;
+let lenta = 0;
+async function responde(req, red, fuentes) {
+  const guardado = await caches.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' ? await caches.match('index.html') : undefined);
+  if (!guardado && !fuentes) return red;
+  const plazo = new Promise(ok => setTimeout(ok, Date.now() - lenta < RATO ? 0 : ESPERA));
+  const r = await Promise.race([red.catch(() => null), plazo.then(() => 'tarde')]);
+  if (r === 'tarde') lenta = Date.now();
+  if (r && r !== 'tarde') return r;
+  return guardado || Response.error(); // sin las letras de Google se usa la del sistema
+}
