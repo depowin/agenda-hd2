@@ -180,6 +180,9 @@ function llamar(accion,ops,rev){
 function enReunion(){const r=HORA;if(!r.hora)return false;const n=new Date();
  if(n.getDay()!==0&&!(('agendas/'+hoy())in R))return false;const[h,m]=r.hora.split(':').map(Number),ahora=n.getHours()*60+n.getMinutes(),ini=h*60+m;
  return ahora>=ini-30&&ahora<=ini+(r.duracion||60)}
+/* Falta la asistencia: desde que termina la reunión de ese domingo y hasta que se apunta. Los domingos de antes de DESDE no cuentan. */
+function sinAsistencia(f){const a=D.A[f]||nueva(f),d=hoy();if(SIN(a.tipo)||a.ap!==''||a.ao!==''||f<DESDE||f>d)return false;if(f<d)return true;
+ const[h,m]=(HORA.hora||HORA_DEF.hora).split(':').map(Number),n=new Date();return n.getHours()*60+n.getMinutes()>=h*60+m+HORA.duracion}
 function gasDB(){
  const LS='hd2-cache',LQ='hd2-cola';const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
  const wr=(k,v)=>{if(bloqueado)return;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -399,13 +402,16 @@ const fT=(l,r,area,ph='',tipo)=>'<label class="f1"><span class="l">'+l+'</span>'
 const bloque=(t,x,c='')=>'<section class="mo '+c+'"><h2>'+t+'</h2>'+x+'</section>';
 const fH=(l,k)=>{const n=ag(U.f)[k];return n?fila('🎵',l,val(him(n)),accion('himno',k)):hueco('🎵','Elegir '+l.toLowerCase(),accion('himno',k))};
 const fO=(l,k)=>{const n=nom(ag(U.f)[k]);return n?fila('🙏',l,val(n),accion('persona',k)):hueco('🙏','Elegir '+l.toLowerCase(),accion('persona',k))};
+let pintoFalta=false; // si la reunión termina con la agenda abierta, el aviso sale solo
+const miraFalta=()=>{if(listo&&U.v==='agenda'&&!U.pul&&!U.open&&document.visibilityState==='visible'&&sinAsistencia(U.f)!==pintoFalta)repinta()};
+setInterval(miraFalta,20000);document.addEventListener('visibilitychange',miraFalta);
 function vDomingo(){
- const a=ag(U.f),ab=k=>U.open===k,abre=k=>accion('abrir',k),e=ESTE();
+ const a=ag(U.f),ab=k=>U.open===k,abre=k=>accion('abrir',k),e=ESTE(),falta=sinAsistencia(U.f);
  const cuando=U.f===e?'Este domingo':U.f===mas(e,7)?'El próximo domingo':U.f===mas(e,-7)?'El domingo pasado':String(dia(U.f).getFullYear());
  let h='<header class="cabe'+(SIN(a.tipo)?' sinb':'')+'"><div class="r r1"><div class="g m">Barrio Heidelberg 2</div>'+(U.f!==e?'<button class="btn s" '+accion('ir',e)+'>Hoy</button>':'')+bTema()+bSync()+'</div><div class="cabag">'+
  '<div class="r cfe"><button class="btn arr" aria-label="Domingo anterior" '+accion('mover',-7)+'>‹</button><button class="fecha" '+accion('tipo')+'><h1>'+fch(U.f)+'</h1><span class="m">'+cuando+', '+esc(a.tipo==='Normal'?'reunión normal':a.tipo)+'</span></button><button class="btn arr" aria-label="Domingo siguiente" '+accion('mover',7)+'>›</button></div>';
  if(SIN(a.tipo))return h+'</div></header>'+bloque(esc(a.tipo),'<p style="margin:6px 4px 10px">Este domingo no hay reunión sacramental en el barrio. Para cambiarlo, toca la fecha.</p>'+(hayA(U.f)&&conDatos(db.lee('agendas/'+U.f))?'<p class="m" style="margin:0 4px 10px">Lo que ya estaba apuntado para este día se conserva. Para verlo, cambia el tipo de reunión.</p>':''));
- h+='<div class="r cbo"><button class="btn p pulb" aria-label="Abrir Púlpito" '+accion('pulpito')+'>🎤 <span class="abr">Abrir</span>Púlpito</button><button class="btn comb" '+accion('compartir')+'>Compartir</button></div></div></header><div class="cols"><div>';
+ h+='<div class="r cbo"><button class="btn p pulb" aria-label="Abrir Púlpito" '+accion('pulpito')+'>🎤 <span class="abr">Abrir</span>Púlpito</button><button class="btn comb" '+accion('compartir')+'>Compartir</button></div></div></header>'+(falta&&U.f===hoy()&&!ab('as')?'<div style="margin-bottom:12px">'+hueco('👥','Falta apuntar la asistencia de hoy',abre('as'))+'</div>':'')+'<div class="cols"><div>';
  const pre=nom(a.preside),dir=nom(a.dirige);
  h+=bloque('Bienvenida',(ab('dir')?caja('👋 Preside y dirige',fP('Preside','preside')+fP('Dirige','dirige')+fT('Reconocimiento de autoridades','rec',1,'Visitas o autoridades presentes')):
    pre&&dir?fila('👋','Preside y dirige',val(a.preside===a.dirige?pre:junta([pre,dir])),abre('dir')):pre||dir?fila('👋','Preside y dirige','<span class="v">'+esc(pre||dir)+'<em><i>Elegir quien '+(pre?'dirige':'preside')+'</i></em></span>',abre('dir')):hueco('👋','Elegir quien preside y dirige',abre('dir')))+
@@ -424,7 +430,7 @@ function vDomingo(){
    (ab('te')?caja('🎶 Otros',fT('Números musicales, testimonios…','te',1)):a.te?fila('🎶','Otros',largo(a.te),abre('te')):'')+
    '<div class="add"><button class="btn s" '+accion('anadir','d')+'>＋ Discurso</button>'+(a.me.some(m=>m.t==='h')?'':'<button class="btn s" '+accion('anadir','h')+'>＋ Himno intermedio</button>')+(a.te||ab('te')?'':'<button class="btn s" '+abre('te')+'>＋ Otros</button>')+'</div>');
  else{const ay=a.tipo==='Ayuno y testimonio';h+=bloque(ay?'Testimonios':'Primaria',ab('te')?caja(ay?'💬 Testimonios':'🧒 Presentación',fT('Notas','te',1)):fila(ay?'💬':'🧒',ay?'Tiempo de testimonios':'Presentación de la Primaria',a.te?largo(a.te):non(ay?'Quien dirige empieza e invita a los demás':'Los niños presentan su programa'),abre('te')))}
- h+=bloque('Despedida',fH('Himno final','h3')+fO('Última oración','o2')+(ab('as')?caja('👥 Asistencia','<div class="two" style="margin-top:0">'+fT('En la capilla','ap',0,'0',1)+fT('En línea','ao',0,'0',1)+'</div>'):fila('👥','Asistencia',a.ap||a.ao?val(String((+a.ap||0)+(+a.ao||0)),'<i>'+(+a.ap||0)+' en la capilla, '+(+a.ao||0)+' en línea</i>'):non('Apuntar al terminar'),abre('as')))+(ab('no')?caja('📝 Notas internas',fT('Solo para quien prepara la agenda','no',1)):fila('📝','Notas internas',a.no?largo(a.no):non('No salen en el Púlpito ni al compartir'),abre('no'))));
+ h+=bloque('Despedida',fH('Himno final','h3')+fO('Última oración','o2')+(ab('as')?caja('👥 Asistencia','<div class="two" style="margin-top:0">'+fT('En la capilla','ap',0,'0',1)+fT('En línea','ao',0,'0',1)+'</div>'):falta?hueco('👥','Apuntar la asistencia',abre('as')):fila('👥','Asistencia',a.ap||a.ao?val(String((+a.ap||0)+(+a.ao||0)),'<i>'+(+a.ap||0)+' en la capilla, '+(+a.ao||0)+' en línea</i>'):non('Apuntar al terminar'),abre('as')))+(ab('no')?caja('📝 Notas internas',fT('Solo para quien prepara la agenda','no',1)):fila('📝','Notas internas',a.no?largo(a.no):non('No salen en el Púlpito ni al compartir'),abre('no'))));
  return h+'</div></div><p class="nota">Doble toque en cualquier parte para editarla. Desliza a los lados para cambiar de domingo.</p>'}
 
 /* ---------- domingos ---------- */
@@ -572,7 +578,7 @@ let cuadro=0;addEventListener('scroll',()=>{if(!cuadro)cuadro=requestAnimationFr
 
 /* ---------- pintar ---------- */
 const pieV=()=>'<p class="nota pieV">'+(U.v==='domingos'?'<button '+accion('hora')+'>⏰ '+(HORA.hora?'La reunión empieza a las '+HORA.hora:'Poner la hora de la reunión')+'</button><br>':'')+(Auth?(Auth.email()?esc(Auth.email())+'<br>':'')+'<button '+accion('cerrarSesion')+'>Cerrar sesión en este dispositivo</button>':'')+'</p>';
-function pinta(){suelta();mUsos=null;colorBarra();if(!listo){$('#app').innerHTML='<p class="nota" id="loading" style="padding-top:30vh">Cargando datos…</p><p class="nota">'+(db?bSync():'')+'</p>';$('#nav div').innerHTML='';$('#pul').hidden=$('#hoja').hidden=$('#velo').hidden=true;document.body.style.overflow='';return}alDia();$('#marco').classList.toggle('pager',U.v==='agenda'&&!U.open);$('#app').innerHTML=U.v==='agenda'?vDomingo():U.v==='domingos'?vDomingos():U.v==='discursos'?vDiscursos():U.v==='personas'?cabL('Personas','Buscar persona')+filasP()+'</div>':cabL('Himnos','Buscar por número o título')+filasH()+'</div>';$('#app').insertAdjacentHTML('beforeend',pieV());
+function pinta(){suelta();mUsos=null;pintoFalta=listo&&sinAsistencia(U.f);colorBarra();if(!listo){$('#app').innerHTML='<p class="nota" id="loading" style="padding-top:30vh">Cargando datos…</p><p class="nota">'+(db?bSync():'')+'</p>';$('#nav div').innerHTML='';$('#pul').hidden=$('#hoja').hidden=$('#velo').hidden=true;document.body.style.overflow='';return}alDia();$('#marco').classList.toggle('pager',U.v==='agenda'&&!U.open);$('#app').innerHTML=U.v==='agenda'?vDomingo():U.v==='domingos'?vDomingos():U.v==='discursos'?vDiscursos():U.v==='personas'?cabL('Personas','Buscar persona')+filasP()+'</div>':cabL('Himnos','Buscar por número o título')+filasH()+'</div>';$('#app').insertAdjacentHTML('beforeend',pieV());
  $('#nav div').innerHTML=[['🗓️','Agenda'],['📆','Domingos'],['🗣️','Discursos'],['👥','Personas'],['🎵','Himnos']].map(([e,t])=>'<button '+(U.v===norm(t)?'aria-current="page" ':'')+accion('ver',norm(t))+'><span>'+e+'</span>'+t+'</button>').join('');encoge();pulpito();hoja();guardaVuelta()}
 const verAbierto=()=>requestAnimationFrame(()=>$('#abierto')?.scrollIntoView({block:'nearest'}));
 const cierraHoja=()=>{U.hoja=null;if(rezagadas.size)return pinta();hoja();pulpito()};
