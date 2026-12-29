@@ -175,13 +175,13 @@ function llamar(accion,ops,rev){
   try{r=JSON.parse(txt)}catch(e){throw{code:'red',msg:'Apps Script no respondió con datos (¿acceso "Cualquier usuario" y "Ejecutar como: Yo"?). Respuesta: '+txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,120)}}
   if(r.error==='sesion'){c.pase?Auth.paseMal():Auth.caducado();throw{code:'sesion'}}
   if(r.error==='google')throw{code:'google'};
-  ponPapel(r.papel);
+  if(!r.error||r.error==='permiso')ponPapel(r.papel);
   if(r.error==='permiso')throw{code:'permiso',email:r.email};
   if(r.pase)Auth.ponPase(r.pase);
   if(r.error)throw{code:'red',msg:'Error en Apps Script: '+(r.detalle||r.error)};
   return r})()}
 /* Papel en la app: 'dueno' y 'admin' pueden dar acceso a otros. Lo decide el servidor en cada petición; aquí solo sirve para enseñar el botón. */
-let PAPEL='';function ponPapel(p){p=p||'';if(p===PAPEL)return;PAPEL=p;if(listo)repinta()}
+let PAPEL='',sinPapel=false;function ponPapel(p){const v=p===undefined;p=p||'';if(p===PAPEL&&v===sinPapel)return;PAPEL=p;sinPapel=v;if(listo)repinta()} // sinPapel: el Code.gs instalado es anterior a esta función
 const gestiona=()=>PAPEL==='dueno'||PAPEL==='admin';
 function enReunion(){const r=HORA;if(!r.hora)return false;const n=new Date();
  if(n.getDay()!==0&&!(('agendas/'+hoy())in R))return false;const[h,m]=r.hora.split(':').map(Number),ahora=n.getHours()*60+n.getMinutes(),ini=h*60+m;
@@ -467,7 +467,7 @@ function vDiscursos(){return cabV('Discursos')+seg([['Próximos',''],['Anteriore
    (m.p?(m.est==='no'?'<button class="btn s" '+accion('persona','me.'+i+'.p',f)+'>Elegir a otra persona</button>':'')+'<button class="est '+(m.est||'')+'" '+accion('estado',i,f)+'>'+EST[m.est||''].slice().reverse().join(' ').trim()+' ▾</button>'+bAviso(m,i,f,'s'):'')+'</div>'}).join('')+'<button class="btn s" style="background:none;margin-bottom:4px" '+accion('anadir','d',f)+'>＋ Discurso</button>':'<p class="m" style="margin:8px 4px 10px">'+esc(a.tipo)+', sin discursos</p>')+'</div></section>'}).join('')+verMas())}
 
 /* ---------- personas e himnos ---------- */
-const cabL=(t,ph)=>cabV(t,'<button class="btn s" '+accion('nuevo')+'>＋ Añadir</button>')+'<input class="bus" id="q" type="search" placeholder="'+ph+'" value="'+esc(U.q)+'" autocomplete="off" aria-label="Buscar"><p class="m" style="margin:0 2px 12px">Doble toque para editar. Desliza a la derecha para archivar o borrar.'+(U.v==='personas'?'<br>🗣️ último discurso, 🙏 última oración':'')+'</p><div id="filas" class="reja'+(U.v==='personas'?' celdas':'')+'">';
+const cabL=(t,ph)=>cabV(t,'<button class="btn s" '+accion('nuevo')+'>＋ Añadir</button>')+'<input class="bus" id="q" type="search" placeholder="'+ph+'" value="'+esc(U.q)+'" autocomplete="off" aria-label="Buscar">'+(U.v==='personas'&&gestiona()?'<button class="btn" style="width:100%;margin:0 0 12px" '+accion('accesos')+'>🔑 Personas con acceso a la app</button>':'')+'<p class="m" style="margin:0 2px 12px">Doble toque para editar. Desliza a la derecha para archivar o borrar.'+(U.v==='personas'?'<br>🗣️ último discurso, 🙏 última oración':'')+'</p><div id="filas" class="reja'+(U.v==='personas'?' celdas':'')+'">';
 const fl=(id,arch,x,solo)=>'<div class="fila'+(U.sw===id?' sw':'')+'" data-id="'+esc(id)+'"><div class="det">'+(solo?'':'<button '+accion('archivar',id)+'>'+(arch?'Recuperar':'Archivar')+'</button>')+'<button '+accion('borrar',id)+'>Borrar</button></div><div class="del" tabindex="0">'+x+(arch?'<span class="m">En el archivo</span>':'')+'</div></div>';
 const corta=f=>dia(f).getDate()+' '+MES[dia(f).getMonth()].slice(0,3)+(f.slice(0,4)!==hoy().slice(0,4)?' '+f.slice(0,4):'');
 const veces=id=>{const d=ultima(id,'d').u,o=ultima(id,'o').u,x=[d&&['🗣️','Último discurso',d],o&&['🙏','Última oración',o]].filter(Boolean);return x.length?'<span class="veces">'+x.map(([i,l,f])=>'<span><span role="img" aria-label="'+l+'">'+i+'</span> '+corta(f)+'</span>').join('')+'</span>':''};
@@ -600,7 +600,7 @@ const encoge=()=>{const p=U.v==='agenda'?Math.max(0,Math.min(1,scrollY/(innerWid
 let cuadro=0;addEventListener('scroll',()=>{if(!cuadro)cuadro=requestAnimationFrame(()=>{cuadro=0;encoge()})},{passive:true});addEventListener('resize',encoge);
 
 /* ---------- pintar ---------- */
-const pieV=()=>'<p class="nota pieV">'+(U.v==='domingos'?'<button '+accion('hora')+'>⏰ '+(HORA.hora?'La reunión empieza a las '+HORA.hora:'Poner la hora de la reunión')+'</button><br>':'')+(Auth?(Auth.email()?esc(Auth.email())+'<br>':'')+(gestiona()?'<button '+accion('accesos')+'>🔑 Personas con acceso</button><br>':'')+'<button '+accion('cerrarSesion')+'>Cerrar sesión en este dispositivo</button>':'')+'</p>';
+const pieV=()=>'<p class="nota pieV">'+(U.v==='domingos'?'<button '+accion('hora')+'>⏰ '+(HORA.hora?'La reunión empieza a las '+HORA.hora:'Poner la hora de la reunión')+'</button><br>':'')+(Auth?(Auth.email()?esc(Auth.email())+'<br>':'')+(gestiona()?'<button '+accion('accesos')+'>🔑 Personas con acceso</button><br>':'')+'<button '+accion('cerrarSesion')+'>Cerrar sesión en este dispositivo</button>':'')+(Auth&&sinPapel?'<br>⚠️ Apps Script tiene una versión anterior del código. Falta implementar la nueva.':'')+'</p>';
 function pinta(){suelta();mUsos=null;pintoFalta=listo&&sinAsistencia(U.f);colorBarra();if(!listo){$('#app').innerHTML='<p class="nota" id="loading" style="padding-top:30vh">Cargando datos…</p><p class="nota">'+(db?bSync():'')+'</p>';$('#nav div').innerHTML='';$('#pul').hidden=$('#hoja').hidden=$('#velo').hidden=true;document.body.style.overflow='';return}alDia();$('#marco').classList.toggle('pager',U.v==='agenda'&&!U.open);$('#app').innerHTML=U.v==='agenda'?vDomingo():U.v==='domingos'?vDomingos():U.v==='discursos'?vDiscursos():U.v==='personas'?cabL('Personas','Buscar persona')+filasP()+'</div>':cabL('Himnos','Buscar por número o título')+filasH()+'</div>';$('#app').insertAdjacentHTML('beforeend',pieV());
  $('#nav div').innerHTML=[['🗓️','Agenda'],['📆','Domingos'],['🗣️','Discursos'],['👥','Personas'],['🎵','Himnos']].map(([e,t])=>'<button '+(U.v===norm(t)?'aria-current="page" ':'')+accion('ver',norm(t))+'><span>'+e+'</span>'+t+'</button>').join('');encoge();pulpito();hoja();guardaVuelta()}
 const verAbierto=()=>requestAnimationFrame(()=>$('#abierto')?.scrollIntoView({block:'nearest'}));
