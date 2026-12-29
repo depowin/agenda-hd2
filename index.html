@@ -391,7 +391,8 @@ const bTema=()=>'<button class="btn s tema" '+accion('tema')+' aria-label="'+(os
 const EST={'':['Por invitar',''],inv:['Esperando respuesta','⏳'],si:['Confirmado','✓'],no:['No puede','✕']},chip=e=>'<span class="est '+(e||'')+'">'+[EST[e||''][1],EST[e||''][0]].filter(Boolean).join(' ')+'</span>';
 const anun=x=>'<span class="an"><b>'+(x.t||!x.d?esc((x.e||'📣')+' '+(x.t||'Anuncio sin título')):'')+'</b>'+(x.c?'<small>🕑 '+esc(x.c)+'</small>':'')+(x.l?'<small>📍 '+esc(x.l)+'</small>':'')+(x.d?'<small class="det'+(x.t?'':' solo')+'">'+esc(x.d)+'</small>':'')+'</span>';
 const hayA=f=>('agendas/'+f)in R;
-function anPrev(f){const g=Object.keys(D.A).filter(k=>k<f&&!SIN(D.A[k].tipo)&&D.A[k].an.some(lleno)).sort().pop();if(!g)return null;const cl=x=>norm(x.t||x.d),ya=new Set(ag(f).an.map(cl)),L=D.A[g].an.filter(x=>lleno(x)&&!ya.has(cl(x)));return L.length?{g,L}:null}
+// Anuncios que se pueden copiar: solo los del domingo justo anterior.
+function anPrev(f){const g=mas(f,-7),b=D.A[g];if(!b||SIN(b.tipo))return null;const cl=x=>norm(x.t||x.d),ya=new Set(ag(f).an.map(cl)),L=D.A[g].an.filter(x=>lleno(x)&&!ya.has(cl(x)));return L.length?{g,L}:null}
 const bCopia=f=>{const p=anPrev(f);return p?'<button class="btn s'+(U.open==='an'?' f':'')+'" '+accion('copiaAn')+'>📋 Copiar los del '+fch(p.g)+'</button>':''};
 const seg=L=>'<div class="seg">'+L.map(([t,v])=>'<button aria-pressed="'+(U.sub===v)+'" '+accion('seg',v)+'>'+t+'</button>').join('')+'</div>';
 const fechas=()=>U.ant?Object.keys(D.A).filter(f=>f<ESTE()&&hayA(f)).sort().reverse().slice(0,U.nd):Array.from({length:U.nd},(_,i)=>mas(ESTE(),7*i));
